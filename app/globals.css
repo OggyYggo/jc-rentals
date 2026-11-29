@@ -404,11 +404,11 @@
   }
 }
 
-body:has([data-page-header]) [data-page-parent] {
+body:has([data-page-header]:not([data-mobile-review-header])) [data-page-parent] {
   display: none;
 }
 
-body:has([data-page-header="site"]) [data-site-navigation] {
+body:has([data-page-header="site"]:not([data-mobile-review-header])) [data-site-navigation] {
   position: static;
 }
 
@@ -447,4 +447,93 @@ body:has([data-payment-closed]) [data-page-header] .payment-closed-label {
 
 .payment-flow :is(button, a):focus-visible {
   scroll-margin-block: 4rem;
+}
+
+@media (width < 48rem) {
+  body:has([data-customer-tabs]) {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+
+  body:has([data-customer-tabs]) [data-customer-shell] {
+    min-height: calc(100svh - 56px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  }
+
+  body:has(input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) [data-customer-tabs],
+  [data-customer-navigation] [data-site-navigation-links],
+  [data-customer-navigation]:not(:has([role="status"] > div)),
+  body:has([data-customer-alerts]) [data-site-navigation]:not(:has([role="status"] > div)),
+  body:has([data-customer-alerts]) [data-site-navigation-links],
+  [data-customer-tab-header]:not([data-alerts-page-header]),
+  body:has([data-customer-alerts]) [data-alerts-page-header] {
+    display: none;
+  }
+
+  [data-customer-navigation] {
+    position: static;
+  }
+
+  body:not(:has([data-site-navigation] [role="status"] > div)):has([data-customer-tabs]) {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  html:has([data-customer-tabs]) {
+    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
+.rental-calendar td {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+
+.rental-calendar td button {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+  border-radius: 50%;
+}
+
+.rental-calendar td button:focus-visible {
+  outline: 2px solid #0A47B1;
+  outline-offset: -2px;
+}
+
+.rental-calendar .rental-day-start button,
+.rental-calendar .rental-day-end button {
+  background: #0A47B1;
+  color: white;
+}
+
+.rental-calendar .rdp-range_middle button {
+  background: #EAF4FF;
+  color: #0F2342;
+}
+
+.rental-calendar .rdp-range_start:not(.rdp-range_end):has(+ .rdp-range_middle, + .rdp-range_end) {
+  background: linear-gradient(to right, transparent 50%, #EAF4FF 50%);
+}
+
+.rental-calendar :is(.rdp-range_middle, .rdp-range_start) + .rdp-range_end:not(.rdp-range_start) {
+  background: linear-gradient(to right, #EAF4FF 50%, transparent 50%);
+}
+
+.rental-calendar .rdp-disabled:not(.rental-day-start, .rental-day-end) button {
+  color: #667a91;
+  opacity: .65;
+}
+
+.rental-calendar .rental-day-taken button {
+  text-decoration: line-through;
+  opacity: 1;
+}
+
+.rental-calendar .rental-day-past button {
+  opacity: .45;
+}
+
+@media (width < 22.5rem) {
+  .rental-date-sheet {
+    padding-inline: 6px;
+  }
 }

@@ -7,7 +7,7 @@ export function humanize(value: string) {
 
 const entityLabels: Partial<Record<Entity, string>> = {
   car: "Vehicle", car_rate: "Vehicle rate", topup: "Top-up", contact: "Contact message",
-  application: "Owner application", invoice: "Commission invoice",
+  application: "Owner application", customer_invite: "Customer invitation", invoice: "Commission invoice",
 };
 export const entityLabel = (entity: Entity) => entityLabels[entity] ?? humanize(entity);
 export function actionLabel(action: string) {
@@ -68,6 +68,7 @@ export function recordHref(row: AuditRow) {
   const id = row.entity_id && encodeURIComponent(row.entity_id);
   if (!id) return null;
   switch (row.entity_type) {
+    case "customer_invite": return "/admin/customers?verification=invited";
     case "owner": case "owner_plan": return "/admin/owners/" + id;
     case "customer": return "/admin/customers#record-" + id;
     case "booking": return "/admin/bookings#record-" + id;

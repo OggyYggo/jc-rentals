@@ -1,3 +1,5 @@
+import { CustomerInvites } from "@/components/admin/customer-invite-manager";
+import type { InviteRow } from "@/lib/customer-invites";
 import { AdminHeading } from "@/components/admin/ui";
 import { CustomerManager, type AdminCustomer } from "@/components/admin/customer-manager";
 import { getAdminContext } from "@/lib/admin-context";
@@ -14,18 +16,19 @@ function unavailableColumn(error: { code: string; message: string } | null) {
   return error?.code === "42501" || error?.code === "42703" || error?.code === "PGRST204";
 }
 
-export default async function AdminCustomersPage({ searchParams }: { searchParams: Promise<{ verification?: string }> }) {
-  const { verification } = await searchParams;
-  const initialFilter = typeof verification === "string" && ["pending", "approved", "rejected", "none"].includes(verification) ? verification : "all";
+export default async function AdminCustomersPage({ searchParams }: { searchParams: Promise<{ verification?: string; record?: string }> }) {
+  const { verification, record } = await searchParams;
+  const initialFilter = typeof verification === "string" && ["pending", "approved", "rejected", "none", "invited"].includes(verification) ? verification : "all";
   const { supabase } = await getAdminContext();
   const loadCustomers = <Columns extends string>(columns: Columns) =>
     supabase.from("profiles").select(columns).eq("role", "customer").order("created_at", { ascending: false });
 
-  const [result, access, selfies, bookingCounts] = await Promise.all([
+  const [result, access, selfies, bookingCounts, invitationRows] = await Promise.all([
     loadCustomers(`${customerColumns}, license_declared_classes, license_classes, verification_rejection_reason, customer_archived_at`),
     supabase.rpc("is_super_admin"),
     supabase.from("customer_selfies").select("customer_id,revision,status"),
     loadCustomers(bookingColumns),
+    supabase.from("customer_invites").select("id,email,full_name,created_at,expires_at,last_sent_at,auth_user_id,channel").is("accepted_at", null).is("cancelled_at", null).order("created_at", { ascending: false }),
   ]);
   let customers: AdminCustomer[] = result.data ?? [];
   let canReject = true;
@@ -61,8 +64,14 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
   const bookingsByCustomer = new Map(bookingCounts.data?.map(row => [row.id, row.bookings[0]?.count ?? 0]));
   customers = customers.map(customer => ({ ...customer, selfie: selfiesByCustomer.get(customer.id), bookingCount: bookingsByCustomer.get(customer.id) }));
 
+  const invites = (invitationRows.data ?? []) as InviteRow[];
+  const pendingProfiles = new Set(invites.map(invite => invite.auth_user_id));
+  customers = customers.filter(customer => !pendingProfiles.has(customer.id));
+  const now = new Date().getTime();
+
   return <>
-    <AdminHeading eyebrow="People" title="Customers" description="Review customer records and privately inspect submitted verification documents." />
+    <AdminHeading eyebrow="People" title="Customers" description="Review customer records and privately inspect submitted verification documents." compactAction action={<CustomerInvites invites={[]} available={!invitationRows.error} now={now}/>}/>
+    {invitationRows.error && <p role="status" className="mb-4 rounded-xl bg-[#FFF2D6] p-3 text-sm text-[#8A5A00]">{["42P01", "PGRST205"].includes(invitationRows.error.code) ? "Customer invitations require database migration 202611290001." : "Could not load customer invitations. Reload to try again."}</p>}
     {error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
       Could not load customer records. Reload this page to try again.
       {/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(error.code) && <> Database error code {error.code}.</>}
@@ -72,7 +81,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
         {!canReject && <>Rejection requires database migration 202611190004. </>}
         {access.data === true && !archiveAvailable && <>Customer archiving requires database migration 202611190007.</>}
       </p>}
-      <CustomerManager key={initialFilter} initialFilter={initialFilter} customers={customers} canReject={canReject} canReviewClasses={canReviewClasses} archiveAvailable={archiveAvailable} canArchive={archiveAvailable && access.data === true} />
+      <CustomerManager key={`${initialFilter}:${record ?? ""}`} invites={invites} invitesAvailable={!invitationRows.error} now={now} record={record} initialFilter={initialFilter} customers={customers} canReject={canReject} canReviewClasses={canReviewClasses} archiveAvailable={archiveAvailable} canArchive={archiveAvailable && access.data === true} />
     </>}
   </>;
 }

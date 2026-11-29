@@ -11,3 +11,7 @@ export function paymentPeso(value: number) {
 }
 
 export const safetyDepositCopy = "Held by the owner and refundable after the vehicle is returned in good condition. Not part of this online payment.";
+
+export function paymentDeadline(booking: { payment_due_at: string | null; payment_resubmit_due_at: string | null }) {
+  return [booking.payment_due_at, booking.payment_resubmit_due_at].filter(Boolean).sort().at(-1);
+}

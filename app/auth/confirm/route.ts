@@ -1,3 +1,4 @@
+import { inviteId } from "@/lib/customer-invites";
 import { pickupReturnPath } from "@/lib/auth/google-redirect";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,16 @@ export async function GET(request: NextRequest) {
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type");
   const next = url.searchParams.get("next") || "/";
+  const customerInvite = url.searchParams.get("customer_invite");
+  if (type === "invite" && customerInvite !== null) {
+    const parsed = inviteId.safeParse(customerInvite);
+    const target = new URL(parsed.success ? "/auth/invitation" : "/auth/invite-expired", request.url);
+    if (parsed.success) target.searchParams.set("invite", parsed.data);
+    const response = NextResponse.redirect(target);
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
   if (!isSupabaseConfigured() || !tokenHash || !type || !allowedTypes.has(type)) {
     return NextResponse.redirect(new URL("/login?error=auth", request.url));
   }

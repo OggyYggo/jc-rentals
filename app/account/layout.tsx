@@ -1,3 +1,4 @@
+import { DashboardNavigation } from "@/components/customer/dashboard-navigation";
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -16,7 +17,11 @@ async function CustomerAccountContent({ children }: { children: ReactNode }) {
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (profile?.role === "admin") redirect("/admin");
   if (profile?.role === "owner") redirect("/owner");
-  return <AccountShell userId={user.id} email={user.email ?? "Customer account"} handoverStaff={await hasStaffMembership(supabase,user.id)}>{children}</AccountShell>;
+  if (user.user_metadata.customer_invite_id) {
+    const { data: setup } = await supabase.rpc("customer_invite_setup");
+    if (setup && !setup.completed) redirect("/auth/invite-password");
+  }
+  return <><AccountShell userId={user.id} email={user.email ?? "Customer account"} handoverStaff={await hasStaffMembership(supabase,user.id)}>{children}</AccountShell><DashboardNavigation userId={user.id}/></>;
 }
 
 function AccountLoading() {

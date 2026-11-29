@@ -63,6 +63,10 @@ export function PageRefreshProvider({ children }: { children: ReactNode }) {
   </RefreshContext.Provider>;
 }
 
+export function usePageRefresh() {
+  return useContext(RefreshContext)?.refresh;
+}
+
 export function usePageRefetch(refetch: () => Promise<unknown>) {
   const refetchers = useContext(RefreshContext)?.refetchers;
   useEffect(() => {
@@ -88,10 +92,18 @@ function RouteHeader({ surface }: { surface: "workspace" | "site" }) {
   const router = useRouter();
   const installed = useStandalone();
   const state = useContext(RefreshContext);
-  const route = pageRoute(pathname, new URLSearchParams(search));
+  const mappedRoute = pageRoute(pathname, new URLSearchParams(search));
+  const legacyReview = pathname === "/account/bookings" && search.has("review") && !mappedRoute;
+  const route = legacyReview ? { title: "Rate your trip", parent: { href: "/account/bookings?segment=rate", label: "Trips" } }
+    : mappedRoute;
   const workspace = /^\/(owner|admin)(\/|$)/.test(pathname);
   const account = /^\/(account|notifications|staff|receipt|p)(\/|$)/.test(pathname);
   if (!route || !state || workspace !== (surface === "workspace") || (!workspace && !account && !installed)) return null;
+
+  const mobileTab = pathname === "/notifications" ||
+    (pathname === "/account/profile" && !["details", "documents"].includes(search.get("section") ?? "")) ||
+    (pathname === "/account/bookings" && !search.has("review"));
+  const profileSection = pathname === "/account/profile" && !mobileTab;
 
   function back() {
     if (!route?.parent) return;
@@ -101,13 +113,13 @@ function RouteHeader({ surface }: { surface: "workspace" | "site" }) {
     else if (sameAppHistory()) router.back();
     else {
       const parent = document.querySelector("[data-payment-closed]") ? "/account/bookings"
-        : document.querySelector<HTMLAnchorElement>("[data-page-parent]")?.getAttribute("href") ?? route.parent.href;
+        : document.querySelector<HTMLAnchorElement>("[data-page-parent]")?.getAttribute("href") ?? (profileSection && matchMedia("(width < 48rem)").matches ? "/account/profile" : route.parent.href);
       router.replace(parent);
     }
   }
 
   const control = "inline-flex min-h-11 min-w-11 items-center rounded-lg text-[#0A3D91] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A47B1]";
-  return <header data-page-header={surface} className={`border-b border-[#E3EEF9] bg-white font-body text-[#0F2342] print:hidden ${surface === "site" ? "sticky top-0 z-40 pt-[env(safe-area-inset-top)]" : ""}`}>
+  return <header data-mobile-review-header={legacyReview ? "" : undefined} data-alerts-page-header={pathname === "/notifications" ? "" : undefined} data-customer-tab-header={mobileTab && surface === "site" ? "" : undefined} data-page-header={surface} className={`border-b border-[#E3EEF9] bg-white font-body text-[#0F2342] print:hidden ${legacyReview ? "md:hidden" : ""} ${surface === "site" ? "sticky top-0 z-40 pt-[env(safe-area-inset-top)]" : ""}`}>
     <div className="mx-auto grid min-h-14 max-w-[1440px] grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-1 px-3">
       {route.parent && <button type="button" aria-label="Back" onClick={back} className={`${control} justify-self-start pr-1 text-[13px] font-semibold`}>
         <ChevronLeft size={19} className="shrink-0" aria-hidden /><span className="payment-active-label">{route.parent.label}</span>

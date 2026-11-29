@@ -67,7 +67,7 @@ function formatPrice(value: number) {
 const filters = ["All", "Upcoming", "Past"] as const;
 const pastStatuses = ["returned", "completed", "cancelled", "rejected", "expired"];
 
-export function BookingList({ bookings, now, supportDays, reviewTarget, showFilters }: { bookings: CustomerBooking[]; now: number; supportDays: number; reviewTarget?: string; showFilters: boolean }) {
+export function BookingList({ bookings, now, supportDays, reviewTarget, showFilters, detail = false }: { bookings: CustomerBooking[]; now: number; supportDays: number; reviewTarget?: string; showFilters: boolean; detail?: boolean }) {
   const router = useRouter();
   const initial = bookings.find(booking => booking.id === reviewTarget && booking.reviewable);
   const [activeReview, setActiveReview] = useState<{ booking: string; review?: MyReview } | null>(
@@ -134,6 +134,11 @@ export function BookingList({ bookings, now, supportDays, reviewTarget, showFilt
           {booking.reviewable && (booking.status === "completed" || !showFilters) && <button type="button" className={actionClass} onClick={openReview}>Rate trip →</button>}
           {!showFilters && booking.editable && <button type="button" className={actionClass} onClick={openReview}>Edit review</button>}
         </div>
+        {detail && cancelAllowed && <div className="space-y-2 border-t border-[#E3EEF9] pt-2">
+          <BookingCancellationPolicy booking={booking} now={now}/>
+          <button type="button" className={actionClass} disabled={cancellingId === booking.id} onClick={() => cancelBooking(booking)}>Cancel booking</button>
+        </div>}
+        {detail && (booking.refund || !["pending", "rejected", "awaiting_payment"].includes(booking.status)) && <Link href={payHref} className={actionClass}>View payment details</Link>}
         {!showFilters && booking.review && <div className="space-y-1 border-t border-[#E3EEF9] pt-3 text-sm">
           <Rating rating={booking.review.rating} />
           {booking.review.is_hidden && <p className="text-amber-800">This review was hidden by moderators.</p>}

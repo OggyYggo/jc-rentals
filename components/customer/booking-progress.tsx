@@ -1,4 +1,4 @@
-﻿const statusDetails: Record<string, [string, string]> = {
+const statusDetails: Record<string, [string, string]> = {
   awaiting_payment: ["To pay", "bg-[#FFF2D6] text-[#8A5A00]"],
   payment_review: ["Payment review", "bg-[#EAF4FF] text-[#0A3D91]"],
   pending: ["Waiting for owner", "bg-[#EAF4FF] text-[#0A3D91]"],
@@ -11,9 +11,9 @@
   expired: ["Expired", "bg-[#FDE8E8] text-[#A12A2A]"],
 };
 
-export function BookingStatusChip({ status }: { status: string }) {
+export function BookingStatusChip({ status, mobile = false }: { status: string; mobile?: boolean }) {
   const [label, color] = statusDetails[status] ?? [status, "bg-slate-100 text-slate-700"];
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${color}`}>{label}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-1 ${mobile ? "text-[13px]" : "text-xs"} font-semibold ${color}`}>{label}</span>;
 }
 
 const steps = ["Request", "Pay deposit", "Owner confirms", "Pickup"];

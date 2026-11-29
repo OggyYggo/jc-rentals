@@ -1,6 +1,7 @@
 import { publicMetadata } from "@/lib/site/public-metadata";
 import { CarGrid } from "@/components/motion/CarGrid";
 import Link from "next/link";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { CarTile } from "@/components/customer/car-tile";
 import { CarFilterRow } from "@/components/cars/CarFilterRow";
@@ -35,6 +36,7 @@ function priceFor(car: Car, mode?: "self" | "driver") {
 }
 
 export default async function CarsPage({ searchParams }: Props) {
+  await connection();
   const { search, invalidDates } = parseCarSearch(await searchParams);
   const activeMode = search.vehicle === "motorcycle" && search.mode === "driver" ? undefined : search.mode;
   let cars: Car[] = [];

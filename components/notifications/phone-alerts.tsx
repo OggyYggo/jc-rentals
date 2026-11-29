@@ -32,7 +32,7 @@ function PhoneAlertHelp({ ios, supportEmail }: { ios: boolean; supportEmail: str
   </div>;
 }
 
-export function PhoneAlerts({ vapidPublicKey, supportEmail }: { vapidPublicKey: string; supportEmail: string }) {
+export function PhoneAlerts({ vapidPublicKey, supportEmail, prompt = false }: { vapidPublicKey: string; supportEmail: string; prompt?: boolean }) {
   const [state, setState] = useState<keyof typeof deviceStates>("loading");
   const [devices, setDevices] = useState<PushDevice[] | "loading" | "error">("loading");
   const [environment, setEnvironment] = useState<ReturnType<typeof pushEnvironment>>();
@@ -55,11 +55,12 @@ export function PhoneAlerts({ vapidPublicKey, supportEmail }: { vapidPublicKey: 
         : Promise.resolve<DevicePushState | "error">(failed ? "error" : "none");
       void stateCheck.then(next => { if (!abort.signal.aborted) setState(next); })
         .catch(() => { if (!abort.signal.aborted) setState("error"); });
+      if (prompt) return;
       void pushDevices(subscription?.endpoint, abort.signal).then(next => { if (!abort.signal.aborted) setDevices(next); })
         .catch(() => { if (!abort.signal.aborted) setDevices("error"); });
     })();
     return () => abort.abort();
-  }, [revision]);
+  }, [revision, prompt]);
 
   useEffect(() => {
     const update = () => setEnvironment(pushEnvironment());
@@ -118,10 +119,11 @@ export function PhoneAlerts({ vapidPublicKey, supportEmail }: { vapidPublicKey: 
 
   const showHelp = Boolean(environment && (environment.blocked || !environment.supported || (environment.ios && !environment.installed)));
   const ready = environment?.supported && !showHelp && Boolean(vapidPublicKey);
+  if (prompt && (state === "mine" || state === "loading")) return null;
   return <section className="mt-6 space-y-4 rounded-2xl border border-[#D6E6F7] bg-white p-4 font-body text-sm text-[#0F2342] sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 className="font-heading text-base font-bold">Phone alerts</h2>
+        <h2 className="font-heading text-base font-bold">{prompt ? "Get booking alerts" : "Phone alerts"}</h2>
         <p className="mt-1 text-[#5B6F89]">Get alerts when Kuyog Bohol is closed.</p>
         <p role="status" className={`mt-2 w-fit rounded-full px-2.5 py-1 text-[13px] font-semibold ${state === "mine" ? "bg-[#E3F7EA] text-[#12703A]" : state === "other" ? "bg-[#FFF2D6] text-[#8A5A00]" : "bg-[#EAF4FF] text-[#0A3D91]"}`}>{deviceStates[state]}</p>
       </div>
@@ -137,7 +139,7 @@ export function PhoneAlerts({ vapidPublicKey, supportEmail }: { vapidPublicKey: 
     {environment?.blocked && <p role="status" className="text-[#8A5A00]">Notifications are blocked in this browser.</p>}
     {showHelp && <PhoneAlertHelp ios={environment?.ios ?? false} supportEmail={supportEmail} />}
     {message && <p role="status" className="text-[#0A3D91]">{message}</p>}
-    <div className="border-t border-[#E3EEF9] pt-4">
+    {!prompt && <div className="border-t border-[#E3EEF9] pt-4">
       <h3 ref={heading} tabIndex={-1} className="font-heading font-bold">Your devices{Array.isArray(devices) ? ` (${devices.length})` : ""}</h3>
       <p className="mt-1 text-[#5B6F89]">To get alerts on another phone or laptop, sign in there and tap Turn on alerts. Each device is set up on its own.</p>
       {devices === "loading" ? <div role="status" aria-label="Loading your devices" className="mt-3 h-14 rounded-xl bg-[#EAF4FF] motion-safe:animate-pulse" />
@@ -159,7 +161,7 @@ export function PhoneAlerts({ vapidPublicKey, supportEmail }: { vapidPublicKey: 
                   }}>Remove</button>}
               </li>;
             })}</ul>}
-    </div>
+    </div>}
     {dialog && <Dialog.Root open onOpenChange={open => { if (!open) setDialog(null); }}>
       <ResponsiveSheet finalFocus={trigger}>
         <Dialog.Title className="font-heading text-xl font-bold">{dialog.type === "transfer" ? "This phone is set up for another account" : `Remove ${dialog.device.name}?`}</Dialog.Title>

@@ -6,11 +6,11 @@ import { ArrowRight } from "lucide-react";
 export function FindCarLink() {
   const findCar = useCallback(() => {
     const target = document.getElementById("top");
-    const input = document.getElementById("pickup-date") as HTMLInputElement | null;
+    const input = document.getElementById("pickup-date");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const focusDate = () => {
       input?.focus({ preventScroll: true });
-      try { input?.showPicker(); } catch { /* Some browsers do not expose the native picker. */ }
+      input?.click();
     };
     if (reducedMotion || !target) {
       target?.scrollIntoView({ behavior: "auto", block: "start" });

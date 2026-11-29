@@ -11,7 +11,7 @@ import { BookingPaymentOptions } from "@/components/customer/booking-payment-opt
 import { BookingPaymentConfirmation } from "@/components/customer/payment-confirmation";
 import { DisputeList, type Dispute } from "@/components/payment-disputes";
 import { customerBookingStatus } from "@/lib/customer-bookings";
-import { paymentDate, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
+import { paymentDate, paymentDeadline, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
 import type { Receipt } from "@/lib/payment-receipt";
 import { bookingPaymentOptions, signPaymentQr } from "@/lib/payments/qr";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +37,7 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
     db.from("booking_refunds").select("status,amount,due_at,refund_reference").eq("booking_id", id).maybeSingle(),
   ]);
   const now = new Date().getTime();
-  const deadline = [booking.payment_due_at, booking.payment_resubmit_due_at].filter(Boolean).sort().at(-1);
+  const deadline = paymentDeadline(booking);
   const payBy = deadline && new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   }).format(new Date(deadline));

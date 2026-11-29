@@ -11,7 +11,7 @@ export function AccountShell({ children, email, userId, handoverStaff }: { child
   const isProfile = pathname === "/account/profile";
   const mobileHub = isProfile || pathname === "/account" || pathname === "/account/bookings" || pathname.startsWith("/account/bookings/");
   return (
-    <main className={`min-h-[calc(100vh-68px)] ${mobileHub ? "bg-[#F3F9FF] px-5 py-5 sm:py-8 md:bg-[#f5f7fb] md:px-7 md:py-10" : "bg-[#f5f7fb] px-4 py-8 sm:px-7 sm:py-10"}`}>
+    <main data-customer-shell className={`min-h-[calc(100vh-68px)] ${mobileHub ? "bg-[#F3F9FF] px-5 py-5 sm:py-8 md:bg-[#f5f7fb] md:px-7 md:py-10" : "bg-[#f5f7fb] px-4 py-8 sm:px-7 sm:py-10"}`}>
       <div className={`mx-auto ${mobileHub ? "max-w-xl md:max-w-6xl" : "max-w-6xl"}`}>
         <div className={`mb-7 items-end justify-between ${mobileHub ? "hidden md:flex" : "flex"}`}><div><p className="text-xs font-medium text-[#6f83a5]">Customer account</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#203149]">Your rentals, all in one place</h1></div><NotificationBell userId={userId}/></div>
         <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">

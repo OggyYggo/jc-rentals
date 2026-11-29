@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { SubmitButton } from "@/components/loading/SubmitButton";
 import { cancelWithPreview } from "@/lib/cancellation-dialog";
 
-export function PaymentCountdown({ deadline, now }: { deadline: string; now: number }) {
+export function PaymentCountdown({ deadline, now, home = false }: { deadline: string; now: number; home?: boolean }) {
   const [current, setCurrent] = useState(now);
   useEffect(() => {
     const timer = window.setInterval(() => setCurrent(Date.now()), 1000);
@@ -14,8 +14,8 @@ export function PaymentCountdown({ deadline, now }: { deadline: string; now: num
   const remaining = Math.max(0, Math.ceil((Date.parse(deadline) - current) / 1000));
   const hours = Math.floor(remaining / 3600);
   const minutes = Math.floor(remaining / 60) % 60;
-  return <p className={`w-fit rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${remaining < 3600 ? "bg-[#FDE8E8] text-[#A12A2A]" : "bg-[#FFF2D6] text-[#8A5A00]"}`}>
-    {remaining ? hours ? `${hours}h ${minutes}m left` : `${Math.max(1, minutes)}m left` : "Payment window closed"}
+  return <p className={`w-fit rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${!home && remaining < 3600 ? "bg-[#FDE8E8] text-[#A12A2A]" : "bg-[#FFF2D6] text-[#8A5A00]"}`}>
+    {remaining ? `${home ? "Pay in " : ""}${hours ? `${hours}h ${minutes}m` : `${Math.max(1, minutes)}m`}${home ? "" : " left"}` : "Payment window closed"}
   </p>;
 }
 

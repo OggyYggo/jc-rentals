@@ -3,8 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function AdminHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div>{eyebrow && <p className="mb-1 text-[11px] font-medium text-[#8a96a8]">{eyebrow}</p>}<h1 className="text-[26px] lg:text-[22px] max-lg:[font-family:var(--font-inter)] font-semibold tracking-tight text-[#0F2342] lg:text-[#25364e]">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-[13px] lg:text-xs leading-5 text-[#5B6F89] lg:text-[#7c899d]">{description}</p>}</div>{action}</div>;
+export function AdminHeading({ eyebrow, title, description, action, compactAction = false }: { eyebrow?: string; title: string; description?: string; action?: ReactNode; compactAction?: boolean }) {
+  return <div className={`mb-6 flex justify-between gap-4 ${compactAction ? "items-start" : "flex-wrap items-end"}`}><div className={compactAction ? "min-w-0 flex-1" : undefined}>{eyebrow && <p className="mb-1 text-[11px] font-medium text-[#8a96a8]">{eyebrow}</p>}<h1 className="text-[26px] lg:text-[22px] max-lg:[font-family:var(--font-inter)] font-semibold tracking-tight text-[#0F2342] lg:text-[#25364e]">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-[13px] lg:text-xs leading-5 text-[#5B6F89] lg:text-[#7c899d]">{description}</p>}</div>{action}</div>;
 }
 
 export function AdminStat({ title, value, note, icon: Icon, tone = "blue", href }: { title: string; value: string; note: string; icon: LucideIcon; href?: string; tone?: "blue" | "green" | "orange" | "violet" }) {

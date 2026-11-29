@@ -227,6 +227,7 @@ export function PaymentProofForm({ bookingId, customerId, amount, paymentOptionI
     {selected && !uncertain && (offline || paused) && <UploadPaused fileName={selected.name} busy={busy}
       onRetry={() => { if (validReference && image) void submit(); else setTouched(true); }}
       onCancel={() => { setPaused(false); void choose(); }} />}
+    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Reload to check the server outcome of an uncertain write. */}
     {uncertain && <a href="/account/bookings" className={action}>Check your bookings</a>}
     <div className="sticky bottom-0 z-10 border-t border-[#E3EEF9] bg-white pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:static md:border-0 md:p-0">
       <SubmitButton disabled={Boolean(reason)} aria-describedby="payment-submit-reason" unstyled busy={busy || refreshing} pendingText="Sending…"

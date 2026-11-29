@@ -54,7 +54,7 @@ export function BookingPolicyDialog({ label, disabled, className, summary, polic
       }
     }}>
       <Dialog.Trigger ref={trigger} render={<SubmitButton unstyled type="button" disabled={disabled}
-        busy={sending} pendingText="Sending request…" className={className} />}><span className="md:hidden">Request this car</span><span className="hidden md:inline">{label}</span></Dialog.Trigger>
+        busy={sending} pendingText="Sending request…" className={className} />}>{label}</Dialog.Trigger>
       <DialogPanel className="max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <Dialog.Title className="text-lg font-semibold max-md:font-heading max-md:text-xl max-md:font-bold max-md:text-[#0F2342]"><span className="md:hidden">Cancellation policy</span><span className="hidden md:inline">{cancellationPolicy.title}</span></Dialog.Title>
         <Dialog.Description className="mt-2 text-sm max-md:text-[#5B6F89]"><span className="md:hidden">{policyText || "Review the cancellation terms before sending your request."}</span><span className="hidden md:inline">{summary}</span></Dialog.Description>

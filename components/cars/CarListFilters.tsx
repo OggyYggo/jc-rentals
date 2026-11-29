@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { RentalDatePicker } from "@/components/customer/rental-date-picker";
+import type { RentalDates } from "@/lib/cars/date-selection";
 import { carsUrl, type CarSearch } from "@/lib/cars/searchParams";
 
 const sorts = {
@@ -41,14 +43,9 @@ export function CarSort({ search }: { search: CarSearch }) {
   </label>;
 }
 
-function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" })
-    .format(new Date(value + "T00:00:00+08:00"));
-}
-
 export function CarSearchBar({ search, activeCount }: { search: CarSearch; activeCount: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const dateInput = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   const [session, setSession] = useState(0);
   const searchKey = JSON.stringify(search);
@@ -60,10 +57,9 @@ export function CarSearchBar({ search, activeCount }: { search: CarSearch; activ
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  function open(button: HTMLButtonElement, dates: boolean) {
+  function open(button: HTMLButtonElement) {
     trigger.current = button;
     dialog.current?.showModal();
-    if (dates) dateInput.current?.focus();
   }
 
   function trapFocus(event: KeyboardEvent<HTMLDialogElement>) {
@@ -83,12 +79,9 @@ export function CarSearchBar({ search, activeCount }: { search: CarSearch; activ
 
   return <>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:hidden">
-      <button type="button" aria-haspopup="dialog" onClick={event => open(event.currentTarget, true)} className={`flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-[#D6E6F7] bg-white px-3 text-left ${focus}`}>
-        <CalendarDays size={20} className="shrink-0 text-[#0B63CE]" aria-hidden/>
-        <span className="min-w-0"><span className="block text-[13px] text-[#5B6F89]">Pickup to return</span><span className="block break-words text-sm font-semibold">{search.from && search.to ? `${dateLabel(search.from)} – ${dateLabel(search.to)}` : "Choose dates"}{search.pickup && ` · ${search.pickup}`}</span></span>
-      </button>
-      <button type="button" aria-haspopup="dialog" aria-label={`Filters, ${activeCount} active`} onClick={event => open(event.currentTarget, false)} className={`relative flex min-w-16 flex-col items-center justify-center gap-0.5 rounded-xl border border-[#D6E6F7] bg-white px-2 py-1.5 text-[#0A3D91] hover:border-[#0B63CE] hover:bg-[#EAF4FF] ${focus}`}>
-        <SlidersHorizontal size={19} aria-hidden/><span className="text-xs font-semibold">Filters</span>{activeCount > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 rounded-full bg-[#D92D20] px-1.5 text-xs font-semibold text-white">{activeCount}</span>}
+      <RentalDatePicker dates={search} compact onApply={dates => router.replace(carsUrl({ ...search, from: dates.from, to: dates.to }), { scroll: false })}/>
+      <button type="button" aria-haspopup="dialog" aria-label={`Filters, ${activeCount} active`} onClick={event => open(event.currentTarget)} className={`relative flex min-w-16 flex-col items-center justify-center gap-0.5 rounded-xl border border-[#D6E6F7] bg-white px-2 py-1.5 text-[#0A3D91] hover:border-[#0B63CE] hover:bg-[#EAF4FF] ${focus}`}>
+        <SlidersHorizontal size={19} aria-hidden/><span className="text-[13px] font-semibold">Filters</span>{activeCount > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 rounded-full bg-[#D92D20] px-1.5 text-[13px] font-semibold text-white">{activeCount}</span>}
       </button>
     </div>
     <dialog ref={dialog} aria-labelledby="cars-filter-title" onKeyDown={trapFocus} onClose={() => {
@@ -101,7 +94,7 @@ export function CarSearchBar({ search, activeCount }: { search: CarSearch; activ
           <h2 id="cars-filter-title" className="text-xl font-semibold">Filters</h2>
           <button type="button" aria-label="Close filters" onClick={() => dialog.current?.close()} className={`grid size-11 place-items-center rounded-xl text-[#0A3D91] ${focus}`}><X size={21}/></button>
         </div>
-        <CarListFilters key={`${searchKey}:${session}`} search={search} sheet dateInput={dateInput} onDone={() => dialog.current?.close()}/>
+        <CarListFilters key={`${searchKey}:${session}`} search={search} sheet onDone={() => dialog.current?.close()}/>
       </div>
     </dialog>
     <DesktopSearchForm key={searchKey} search={search}/>
@@ -110,32 +103,21 @@ export function CarSearchBar({ search, activeCount }: { search: CarSearch; activ
 
 function DesktopSearchForm({ search }: { search: CarSearch }) {
   const router = useRouter();
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
+  const [dates, setDates] = useState<RentalDates>({ from: search.from, to: search.to });
   const [pickup, setPickup] = useState(search.pickup ?? "");
 
   return <form noValidate onSubmit={event => {
       event.preventDefault();
-      router.replace(carsUrl({ ...search, from: from || undefined, to: to || undefined, pickup: pickup.trim() || undefined }), { scroll: false });
-    }} className="hidden min-w-0 items-end gap-3 rounded-2xl border border-[#D6E6F7] bg-white p-4 shadow-sm md:grid md:grid-cols-[1fr_1fr_minmax(0,1.5fr)_auto]">
-      <DateFields from={from} to={to} setFrom={setFrom} setTo={setTo}/>
+      router.replace(carsUrl({ ...search, from: dates.from, to: dates.to, pickup: pickup.trim() || undefined }), { scroll: false });
+    }} className="hidden min-w-0 items-end gap-3 rounded-2xl border border-[#D6E6F7] bg-white p-4 shadow-sm md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_auto]">
+      <RentalDatePicker dates={dates} onApply={setDates}/>
       <label className="min-w-0 text-sm font-semibold">Pickup place<input type="text" maxLength={80} value={pickup} onChange={event => setPickup(event.target.value)} placeholder="e.g. Panglao" className={`mt-1 ${field}`}/></label>
       <button className={primary}><Search size={17} aria-hidden/>Search</button>
     </form>;
 }
 
-function DateFields({ from, to, setFrom, setTo, dateInput }: {
-  from: string; to: string; setFrom: (value: string) => void; setTo: (value: string) => void;
-  dateInput?: React.Ref<HTMLInputElement>;
-}) {
-  return <>
-    <label className="min-w-0 text-sm font-semibold">Pickup date<input ref={dateInput} type="date" value={from} onChange={event => setFrom(event.target.value)} className={`mt-1 block ${field}`}/></label>
-    <label className="min-w-0 text-sm font-semibold">Return date<input type="date" min={from || undefined} value={to} onChange={event => setTo(event.target.value)} className={`mt-1 block ${field}`}/></label>
-  </>;
-}
-
-export function CarListFilters({ search, sheet = false, dateInput, onDone }: {
-  search: CarSearch; sheet?: boolean; dateInput?: React.Ref<HTMLInputElement>; onDone?: () => void;
+export function CarListFilters({ search, sheet = false, onDone }: {
+  search: CarSearch; sheet?: boolean; onDone?: () => void;
 }) {
   const router = useRouter();
   const [seats, setSeats] = useState(search.seats ?? 0);
@@ -143,8 +125,6 @@ export function CarListFilters({ search, sheet = false, dateInput, onDone }: {
   const [transmission, setTransmission] = useState(search.transmission ?? "");
   const [sort, setSort] = useState(search.sort ?? "recommended");
   const [rating, setRating] = useState(search.rating ? String(search.rating) : "");
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
   const [pickup, setPickup] = useState(search.pickup ?? "");
   const [minPrice, setMinPrice] = useState(search.minPrice == null ? "" : String(search.minPrice));
   const [maxPrice, setMaxPrice] = useState(search.maxPrice == null ? "" : String(search.maxPrice));
@@ -155,7 +135,7 @@ export function CarListFilters({ search, sheet = false, dateInput, onDone }: {
 
   function apply() {
     router.replace(carsUrl({
-      ...search, from: from || undefined, to: to || undefined, seats: seats || undefined,
+      ...search, seats: seats || undefined,
       pickup: sheet ? pickup.trim() || undefined : search.pickup,
       type: type || undefined, transmission: transmission || undefined,
       minPrice: minPrice ? Number(minPrice) : undefined, maxPrice: maxPrice ? Number(maxPrice) : undefined,
@@ -167,7 +147,7 @@ export function CarListFilters({ search, sheet = false, dateInput, onDone }: {
   return <form noValidate onSubmit={event => { event.preventDefault(); apply(); }} className={sheet ? "flex min-h-0 flex-1 flex-col" : "rounded-2xl border border-[#D6E6F7] bg-white p-4"}>
     {!sheet && <div className="mb-4 flex items-center justify-between gap-2"><h2 className="font-semibold">Filters</h2><Link href={clear} className={chip}>Clear all</Link></div>}
     <div className={sheet ? "min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 max-md:[&_input]:text-base max-md:[&_select]:text-base" : "space-y-4"}>
-      {sheet && <fieldset><legend className="mb-2 font-semibold">Dates</legend><div className="grid gap-2 min-[360px]:grid-cols-2"><DateFields from={from} to={to} setFrom={setFrom} setTo={setTo} dateInput={dateInput}/></div><label className="mt-2 block text-sm font-semibold">Pickup place<input maxLength={80} value={pickup} onChange={event => setPickup(event.target.value)} placeholder="e.g. Panglao" className={`mt-1 ${field}`}/></label></fieldset>}
+      {sheet && <label className="block text-sm font-semibold">Pickup place<input maxLength={80} value={pickup} onChange={event => setPickup(event.target.value)} placeholder="e.g. Panglao" className={`mt-1 ${field}`}/></label>}
       <fieldset><legend className="mb-2 text-sm font-semibold">{motorcycle ? "Motorcycle type" : "Vehicle type"}</legend>
         <div className={sheet ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-1"}>
           {["", ...kinds].map(kind => <button key={kind} type="button" aria-pressed={type.toLowerCase() === kind.toLowerCase()} onClick={() => setType(kind)} className={chip}>{!sheet && <span aria-hidden className={`mr-1 grid size-4 shrink-0 place-items-center rounded border ${type.toLowerCase() === kind.toLowerCase() ? "border-[#0B63CE] bg-[#0B63CE] text-white" : "border-[#D6E6F7]"}`}>{type.toLowerCase() === kind.toLowerCase() && "✓"}</span>}{kind || "Any type"}</button>)}

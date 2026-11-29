@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationSettings } from "@/components/notifications/settings";
@@ -7,6 +8,7 @@ import { configuredPushPublicKey } from "@/lib/notifications/push-access";
 export const instant = false;
 
 export default async function NotificationSettingsPage() {
+  await connection();
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login");

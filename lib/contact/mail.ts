@@ -3,7 +3,7 @@ export function contactInbox(configured: string | undefined) {
   return !inbox || inbox.toLowerCase() === "support@example.com" ? "kuyogbohol@gmail.com" : inbox;
 }
 
-type ContactMail = { to: string; subject: string; text: string; replyTo?: string; idempotencyKey: string };
+type ContactMail = { to: string; subject: string; text: string; html?: string; replyTo?: string; idempotencyKey: string };
 
 type MailResult =
   | { accepted: true }
@@ -19,6 +19,7 @@ export async function sendContactEmail(message: ContactMail): Promise<MailResult
     to: [message.to],
     subject: message.subject.replace(/[\r\n]+/g, " "),
     text: message.text,
+    ...(message.html ? { html: message.html } : {}),
     ...(message.replyTo ? { reply_to: message.replyTo } : {}),
   });
   for (let attempt = 0; attempt < 2; attempt++) {

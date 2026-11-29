@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
         source: `/${path}/:path*`,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       })),
+      ...["/auth/invitation", "/auth/invite-password", "/auth/invite-expired"].map(source => ({
+        source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }],
+      })),
       { source: "/login", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

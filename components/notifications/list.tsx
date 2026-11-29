@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type Item = { id: string; title: string; body: string | null; url: string | null; read_at: string | null; created_at: string };
-export function NotificationList({ items }: { items: Item[] }) {
+export type NotificationItem = { id: string; title: string; body: string | null; url: string | null; read_at: string | null; created_at: string };
+export function NotificationList({ items }: { items: NotificationItem[] }) {
   const [rows, setRows] = useState(items);
-  async function open(item: Item) {
+  async function open(item: NotificationItem) {
     if (!item.read_at) {
       const { error } = await createClient().rpc("mark_notifications_read", { p_ids: [item.id] });
       if (error) return;

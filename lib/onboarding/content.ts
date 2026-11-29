@@ -2,6 +2,7 @@ import { paymentPeso } from "@/lib/payment-format";
 
 export type Language = "en" | "ceb";
 export const languages = { en: "English", ceb: "Bisaya" } as const;
+export const pickupReminders = ["Bring your driver’s license", "Arrive 10 minutes early"] as const;
 
 export function creditSteps(language: Language, minimum: number | null, rate: number) {
   const percent = rate.toLocaleString("en-PH", { maximumFractionDigits: 4 });

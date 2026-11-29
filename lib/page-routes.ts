@@ -22,6 +22,7 @@ type Parent = { href: string; label: string };
 const rules: Array<[RegExp, string, string?]> = [
   [/^\/account\/bookings\/[^/]+\/pay$/, "/account/bookings", "Pay deposit"],
   [/^\/account\/bookings\/[^/]+\/pickup$/, "/account/bookings", "Pickup pass"],
+  [/^\/account\/bookings\/[^/]+$/, "/account/bookings", "Booking details"],
   [/^\/receipt\/[^/]+$/, "/account/bookings", "Receipt"],
   [/^\/p\/[^/]+$/, "/", "Pickup pass"],
   [/^\/cars\/[^/]+$/, "/cars", "Vehicle details"],
@@ -49,6 +50,14 @@ export function pageRoute(pathname: string, query = new URLSearchParams()): { ti
     return { title: section === "documents" ? "Documents" : section === "details" ? "Personal details" : "Profile", parent: { href: "/account", label: "Profile" } };
   }
 
+  if (/^\/cars\/[^/]+$/.test(path) && query.get("step") === "pickup") {
+    const filters = new URLSearchParams();
+    for (const key of ["from", "to", "mode", "pickup"]) {
+      const value = query.get(key);
+      if (value) filters.set(key, value);
+    }
+    return { title: "Pickup details", parent: { href: `${path}${filters.size ? `?${filters}` : ""}#booking-summary`, label: "Dates" } };
+  }
   const rule = rules.find(([pattern]) => pattern.test(path));
   const parent = rule?.[1] ?? (path.slice(0, path.lastIndexOf("/")) || "/");
   let href = parent;

@@ -31,10 +31,12 @@ export function BookingRequestForm({ action, amount, className, children }: {
     event.preventDefault();
     if (inFlight.current || uncertain || isOffline()) return;
     const data = new FormData(event.currentTarget);
+    if (data.get("policy_accepted") !== "1") return;
     inFlight.current = true;
     startTransition(() => submit(data));
   }} className={className}>
     <fieldset disabled={uncertain} className="contents"><BookingPending.Provider value={pending}>{children}</BookingPending.Provider></fieldset>
+    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Reload to check the server outcome of an uncertain write. */}
     {uncertain && <a href="/account/bookings" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#0A47B1] underline">Check your bookings</a>}
   </form>;
 }
