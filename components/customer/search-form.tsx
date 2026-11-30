@@ -2,13 +2,18 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Search } from "lucide-react";
+import { CarFront, MapPin, Search, UserRound } from "lucide-react";
 import { Spinner } from "@/components/loading/Spinner";
 import { carsUrl } from "@/lib/cars/searchParams";
 
 import { RentalDatePicker, dateFocus } from "./rental-date-picker";
 import type { RentalDates } from "@/lib/cars/date-selection";
 import { pickupSuggestions } from "@/lib/cars/pickup-places";
+
+const travelModes = [
+  { value: "self", label: "Self-drive", Icon: CarFront },
+  { value: "driver", label: "With driver", Icon: UserRound },
+] as const;
 
 export function SearchForm() {
   const router = useRouter();
@@ -32,10 +37,13 @@ export function SearchForm() {
           aria-pressed={vehicle === value} onClick={() => setVehicle(value)}
           className={`min-h-11 rounded-full px-4 text-sm font-semibold ${dateFocus} ${vehicle === value ? "bg-[#0A47B1] text-white" : "text-[#0A3D91]"}`}>{label}</button>)}
       </div>
-      {vehicle === "car" && <div className="flex gap-1" role="group" aria-label="Travel mode">
-        {([["self", "Self-drive"], ["driver", "With driver"]] as const).map(([value, label]) => <button key={value} type="button"
+      {vehicle === "car" && <div className="grid w-full grid-cols-2 gap-2 sm:w-auto" role="group" aria-label="Travel mode">
+        {travelModes.map(({ value, label, Icon }) => <button key={value} type="button"
           aria-pressed={mode === value} onClick={() => setMode(value)}
-          className={`min-h-11 rounded-md border-b-2 px-3 text-sm font-semibold ${dateFocus} ${mode === value ? "border-[#0A47B1] text-[#0A47B1]" : "border-transparent text-[#5B6F89]"}`}>{label}</button>)}
+          className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold shadow-sm motion-safe:transition-colors active:shadow-none sm:px-4 ${dateFocus} ${mode === value ? "border-[#0A47B1] bg-[#0A47B1] text-white hover:border-[#0A3D91] hover:bg-[#0A3D91]" : "border-[#8BA9CC] bg-white text-[#0A3D91] hover:border-[#0A47B1] hover:bg-[#EAF4FF]"}`}>
+          <Icon size={17} aria-hidden className="shrink-0" />
+          {label}
+        </button>)}
       </div>}
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_auto] lg:items-end">

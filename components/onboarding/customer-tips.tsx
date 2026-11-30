@@ -1,13 +1,11 @@
 "use client";
 
-import { CalendarDays, QrCode, WalletCards, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { onboardingCopy } from "@/lib/onboarding/content";
 import { readStorage, writeStorage } from "@/lib/onboarding/storage";
-import { LanguageToggle, secondary, surface, useOnboardingLanguage, useUnobstructedPage } from "./shared";
+import { secondary, useOnboardingLanguage, useUnobstructedPage } from "./shared";
 
 const disabledKey = "kuyog-customer-tips-disabled";
-const homeKey = "kuyog-customer-booking-steps-dismissed";
 const changeEvent = "kuyog-customer-tips-change";
 
 function subscribeTips(notify: () => void) {
@@ -22,36 +20,6 @@ function subscribeTips(notify: () => void) {
 let disabledHere = false;
 function tipsDisabled() {
   return disabledHere || Boolean(readStorage(disabledKey));
-}
-
-export function CustomerBookingSteps() {
-  const language = useOnboardingLanguage();
-  const copy = onboardingCopy[language];
-  const unobstructed = useUnobstructedPage();
-  const [dismissed, setDismissed] = useState(false);
-  const visible = useSyncExternalStore(subscribeTips, () => !tipsDisabled() && !readStorage(homeKey), () => false);
-  if (!unobstructed || !visible || dismissed) return null;
-
-  return <section lang={language} aria-label={copy.customerTitle} className="mx-auto w-full max-w-6xl px-5 pt-5 sm:px-8">
-    <div className={`${surface} bg-[#F3F9FF]`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-heading text-lg font-bold">{copy.customerTitle}</h2>
-        <div className="flex items-center gap-1">
-          <LanguageToggle language={language} />
-          <button type="button" aria-label={copy.dismiss} className={secondary} onClick={() => {
-            setDismissed(true);
-            writeStorage(homeKey, "1");
-          }}><X size={19} aria-hidden /></button>
-        </div>
-      </div>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
-        {[CalendarDays, WalletCards, QrCode].map((Icon, index) => <li key={index} className="flex min-w-0 items-center gap-2 font-semibold">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#EAF4FF] text-[#0A47B1]"><Icon size={18} aria-hidden /></span>
-          {copy.customerSteps[index]}
-        </li>)}
-      </ol>
-    </div>
-  </section>;
 }
 
 export function CustomerQrTip({ kind, eligible = true }: { kind: "payment" | "pickup"; eligible?: boolean }) {
