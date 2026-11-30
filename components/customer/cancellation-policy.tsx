@@ -6,8 +6,8 @@ export function BookingCancellationPolicy({ booking, now }: { booking: Cancellat
   return <div className="space-y-1 text-sm">
     <p>Free cancellation until {formatCutoff(booking.cancel_free_until)}</p>
     <p>{late && Number(booking.amount_paid_online) > 0
-      ? `Cancelling now keeps ${booking.cancel_fee_percent}% of your reservation payment.`
-      : `After the cutoff, the owner keeps ${booking.cancel_fee_percent}% of your verified reservation payment.`}</p>
+      ? `Cancelling now keeps ${booking.cancel_fee_percent}% of your down payment.`
+      : `After the cutoff, the owner keeps ${booking.cancel_fee_percent}% of your verified down payment.`}</p>
     <p>{refundOwnerCopy}</p>
   </div>;
 }

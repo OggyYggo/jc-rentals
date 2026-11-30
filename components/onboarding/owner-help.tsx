@@ -38,13 +38,13 @@ export function OwnerHelp({ settings, rate, email, openDeposit }: {
       <LanguageToggle language={language} />
     </header>
     <div className={`${surface} divide-y divide-[#E3EEF9] !py-1`}>
-      {copy.guides.map((guide, index) => <details key={index} name="owner-guides" className="group"
+      {[...copy.guides, copy.depositsGuide, copy.agentsGuide].map((guide, index) => <details key={index} name="owner-guides" className="group"
         open={index === 1 && openDeposit ? true : undefined}
         onToggle={event => { if (index === 1 && event.currentTarget.open) recordDepositGuide(); }}>
         <summary className={`flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-2 [&::-webkit-details-marker]:hidden ${focus}`}>
           <span className="min-w-0 flex-1 font-semibold">{guide.title}</span>
           {index === 1 && <span className="rounded-full bg-[#FFF2D6] px-2 py-1 text-[13px] font-semibold text-[#8A5A00]">{copy.important}</span>}
-          {index !== 5 && <span className="text-[13px] text-[#5B6F89]">{copy.minute(index < 3 ? 1 : 2)}</span>}
+          {index !== 5 && <span className="text-[13px] text-[#5B6F89]">{copy.minute(index < 3 || index >= 6 ? 1 : 2)}</span>}
           <ChevronDown size={17} className="shrink-0 text-[#0A47B1] group-open:rotate-180" aria-hidden />
         </summary>
         <ol className="list-decimal space-y-2 pb-4 pl-5 text-[#5B6F89]">

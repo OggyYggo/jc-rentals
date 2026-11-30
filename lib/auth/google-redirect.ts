@@ -8,5 +8,9 @@ export function pickupReturnPath(value: string | null | undefined) {
 }
 
 export function accountReturnPath(value: string | null | undefined) {
-  return pickupReturnPath(value) ?? (value === "/account/profile" || value === "/account/bookings" ? value : defaultCustomerDestination);
+  const pickup = pickupReturnPath(value);
+  if (pickup) return pickup;
+  if (value === "/agent" || value === "/account/profile" || value === "/account/bookings") return value;
+  if (value && /^\/cars\/[0-9a-f-]{36}(?:\?[^#]*)?$/i.test(value)) return value;
+  return defaultCustomerDestination;
 }

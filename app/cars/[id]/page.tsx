@@ -2,7 +2,8 @@ import { paymentProviders, type PaymentProvider } from "@/lib/payments/providers
 import { JsonLd } from "@/components/seo/json-ld";
 import { publicMetadata } from "@/lib/site/public-metadata";
 import { SITE_URL } from "@/lib/site-url";
-import { paymentPeso } from "@/lib/payment-format";
+import { agentRefPattern } from "@/lib/agents/model";
+import { downPaymentQuote, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
 import { DateUpdateForm, ListingAvailabilityCalendar, ListingDatesConflict } from "@/components/booking/DateUpdateForm";
 import { BookingPickupStep } from "@/components/booking/BookingPickupStep";
 import { AvailabilityRetry, DateCalendarSkeleton } from "@/components/customer/rental-date-picker";
@@ -94,6 +95,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
   await connection();
   const { id } = await params;
   const query = await searchParams;
+  const rawAgentRef = firstParam(query.ref);
   const requestedModeValue = firstParam(query.mode);
   const requestedMode = requestedModeValue === "driver" || requestedModeValue === "with_driver" ? "with_driver" : "self_drive";
   const rawStart = firstParam(query.from) ?? firstParam(query.start);
@@ -153,7 +155,13 @@ async function CarDetailContent({ params, searchParams }: Props) {
   const availabilityError = periods === null;
   const dateConflict = Boolean(start && end && periods && overlapsAvailability(start, end, periods));
   const rate = car.car_rates?.find(item => item.mode === mode);
-  const datePicker = { rate: rate ? Number(rate.daily_rate) : undefined, path: `/cars/${id}`, from: start, to: end, mode: mode === "with_driver" ? "driver" : "self", pickup, today, through, periods };
+  const agentRef = rawAgentRef && agentRefPattern.test(rawAgentRef) ? rawAgentRef.toLowerCase() : undefined;
+  const quote = agentRef ? await db.rpc("agent_listing_quote", { p_ref: agentRef, p_car: id, p_mode: mode })
+    .maybeSingle<{ agent_name: string; daily_rate: number }>() : null;
+  if (quote?.error) throw new Error("Could not calculate this referral price.");
+  const agent = quote?.data;
+  const dailyRate = rate ? Number(agent?.daily_rate ?? rate.daily_rate) : undefined;
+  const datePicker = { rate: dailyRate, agentRef: agent ? agentRef : undefined, path: `/cars/${id}`, from: start, to: end, mode: mode === "with_driver" ? "driver" : "self", pickup, today, through, periods };
 
   const days = start && end ? rentalDays(start, end) : 0;
   const carListQuery = new URLSearchParams();
@@ -162,7 +170,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
   if (requestedModeValue) carListQuery.set("mode", mode === "with_driver" ? "driver" : "self");
   if (pickup) carListQuery.set("pickup", pickup);
   const carListHref = `/cars${carListQuery.size ? `?${carListQuery.toString()}` : ""}`;
-  const total = days * Number(rate?.daily_rate ?? 0);
+  const total = days * (dailyRate ?? 0);
   const deposit = Number(rate?.deposit_amount ?? 0);
   const photos = [...(car.car_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const photoUrls = photos.map((photo) => carPhotoUrl(photo.path)).filter((photo: string | null): photo is string => Boolean(photo));
@@ -182,7 +190,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
     const pickupTime = String(formData.get("pickup_time") ?? "").trim();
     const pickupLocation = String(formData.get("pickup_location") ?? "").trim();
     const itineraryNotes = String(formData.get("itinerary_notes") ?? "").trim();
-    const detailUrl = `/cars/${id}?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&mode=${mode === "with_driver" ? "driver" : "self"}${pickup ? `&pickup=${encodeURIComponent(pickup)}` : ""}`;
+    const detailUrl = `/cars/${id}?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&mode=${mode === "with_driver" ? "driver" : "self"}${pickup ? `&pickup=${encodeURIComponent(pickup)}` : ""}${agentRef ? `&ref=${agentRef}` : ""}`;
     if (!isIsoDate(startDate) || !isIsoDate(endDate) || startDate < manilaToday() || endDate <= startDate) {
       redirect(`${detailUrl}&bookingError=dates`);
     }
@@ -227,7 +235,8 @@ async function CarDetailContent({ params, searchParams }: Props) {
 
     const admin = createAdminClient();
     if (!admin) redirect(`${detailUrl}&bookingError=retry#booking-summary`);
-    const { data: createdBooking, error: bookingError } = await admin.rpc("create_policy_accepted_booking", {
+    const { data: createdBooking, error: bookingError } = await admin.rpc(agent && agentRef ? "create_agent_policy_accepted_booking" : "create_policy_accepted_booking", {
+      ...(agent && agentRef ? { p_agent_ref: agentRef, p_expected_rate: dailyRate } : {}),
       p_car_id: id, p_customer_id: user.id, p_mode: mode, p_start: startDate, p_end: endDate,
       p_pickup_time: mode === "with_driver" ? pickupTime : null,
       p_pickup_location: pickupLocation || null, p_itinerary: itineraryNotes || null,
@@ -238,14 +247,15 @@ async function CarDetailContent({ params, searchParams }: Props) {
       const message = bookingError?.message ?? "";
       const conflict = bookingError?.code === "23P01" || /blocked|overlap/i.test(message);
       const listingUnavailable = /car is unavailable for bookings/i.test(message);
-      const error = message.includes("BOOKINGS_PAUSED") ? "paused" : message.includes("CUSTOMER_VERIFICATION_REQUIRED") ? "verification" : message.includes("BOOKING_POLICY_REQUIRED") ? "policy" : message.includes("CUSTOMER_ARCHIVED") ? "customer_archived" : conflict ? "taken" : listingUnavailable ? "listing" : message.includes("LICENSE_CLASS_REQUIRED") ? "license_class" : bookingError?.code === "42501" ? "documents" : "retry";
+      const error = message.includes("AGENT_QUOTE_CHANGED") ? "agent_quote" : message.includes("AGENT_SELF_BOOKING") ? "agent_self" : message.includes("BOOKINGS_PAUSED") ? "paused" : message.includes("CUSTOMER_VERIFICATION_REQUIRED") ? "verification" : message.includes("BOOKING_POLICY_REQUIRED") ? "policy" : message.includes("CUSTOMER_ARCHIVED") ? "customer_archived" : conflict ? "taken" : listingUnavailable ? "listing" : message.includes("LICENSE_CLASS_REQUIRED") ? "license_class" : bookingError?.code === "42501" ? "documents" : "retry";
       redirect(`${detailUrl}&bookingError=${error}#booking-summary`);
     }
     redirect(`/account/bookings/${createdBooking}/pay`);
   }
 
-  const reservation = Math.round(total * Math.max(0.1, Math.min(1, policy.depositRate)) * 100) / 100;
+  const { dueNow: reservation, balanceAtPickup, percent } = downPaymentQuote(total, policy.depositRate);
   const withDriver = mode === "with_driver";
+  const hasSafetyDeposit = !withDriver && deposit > 0;
   const disabled = Boolean(availabilityError || dateConflict || !rate || !start || !end || bookingsPaused || bookingUnavailable ||
     (customerVerification !== null && (!customerVerification.approved || !customerVerification.hasDocuments)) ||
     (!withDriver && car.vehicle_type === "motorcycle" && customerVerification !== null && !motorcycleLicenseAllowed));
@@ -253,13 +263,14 @@ async function CarDetailContent({ params, searchParams }: Props) {
   if (start && end) { bookingQuery.set("from", start); bookingQuery.set("to", end); }
   bookingQuery.set("mode", datePicker.mode);
   if (pickup) bookingQuery.set("pickup", pickup);
+  if (agent && agentRef) bookingQuery.set("ref", agentRef);
   const bookingHref = `${datePicker.path}?${bookingQuery}`;
   const pickupHref = `${bookingHref}&step=pickup`;
   const reserveLabel = !start || !end ? "Choose dates" : withDriver ? "Request" : "Reserve";
   const reserveClass = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-[#0A47B1] px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A47B1] disabled:bg-[#EAF4FF] disabled:text-[#5B6F89]";
   const priceSummary = days > 0 && rate ? <div className="min-w-0">
     <p className="font-heading text-lg font-bold tabular-nums">{paymentPeso(total)}</p>
-    <p className="text-[13px] text-[#5B6F89]">Pay {paymentPeso(reservation)} now</p>
+    <p className="text-[13px] text-[#5B6F89]">Down payment · {paymentPeso(reservation)}</p>
   </div> : null;
   function reserveButton(className: string) {
     return disabled ? <button type="button" disabled className={`${reserveClass} ${className}`}>{reserveLabel}</button>
@@ -289,6 +300,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
     <div className="mt-4 flex flex-wrap items-end justify-between gap-3 max-md:order-2 max-md:mt-0">
       <div className="min-w-0">
         <h1 className="text-3xl font-semibold max-md:font-heading max-md:text-[28px] max-md:leading-tight max-md:font-bold md:text-4xl">{car.brand} {car.model}<span className="max-md:sr-only"> for rent in Bohol</span></h1>
+        {agent && <p className="mt-2 inline-block rounded-full bg-[#EAF4FF] px-3 py-1 text-[13px] font-semibold text-[#0A3D91]">Booked through {agent.agent_name}</p>}
         <p className="mt-2 text-[13px] text-[#5B6F89]">{[car.year, ...specs].filter(Boolean).join(" · ")}</p>
       </div>
     </div>
@@ -304,11 +316,6 @@ async function CarDetailContent({ params, searchParams }: Props) {
         <details className="rounded-2xl border border-[#D6E6F7] bg-white px-4 max-md:order-5!">
           <summary className="min-h-11 cursor-pointer py-3 font-heading font-semibold focus-visible:outline-2 focus-visible:outline-[#0A47B1]">Rental terms</summary>
           <div className="space-y-3 pb-4 text-sm text-[#5B6F89]">
-            {days > 0 && rate && <dl className="space-y-2">
-              <div className="flex justify-between gap-2"><dt>Balance at pickup</dt><dd>{paymentPeso(total - reservation)}</dd></div>
-              {!withDriver && deposit > 0 && <div className="flex justify-between gap-2"><dt>Refundable safety deposit</dt><dd>{paymentPeso(deposit)}</dd></div>}
-            </dl>}
-            {!withDriver && deposit > 0 && <p>The owner holds the safety deposit separately and refunds it after the vehicle is returned in good condition.</p>}
             <ListingCancellation start={start} {...policy} reservation={reservation} withDriver={withDriver}/>
             {rate && <>
               <p>{rate.license_required ? "A valid driver’s license is required." : "A driver’s license is not required."}</p>
@@ -352,18 +359,26 @@ async function CarDetailContent({ params, searchParams }: Props) {
         {modeUnavailable && requestedMode === "with_driver" && <p className="mb-3 text-sm text-[#5B6F89]">This car is available self-drive only.</p>}
         <h2 className="mb-3 font-heading text-lg font-bold">Your dates</h2>
         <DateUpdateForm {...datePicker} invalid={invalidSearchDates}/>
-        {days > 0 && rate && <div className="mt-3 space-y-1 border-t border-[#E3EEF9] pt-3 text-sm">
-          <p className="text-[#5B6F89]">{days} {days === 1 ? "day" : "days"} × {paymentPeso(rate.daily_rate)}</p>
-          <p className="font-semibold">Pay now to reserve {paymentPeso(reservation)}</p>
+        {rate && (days > 0 || hasSafetyDeposit || agent) && <div className="mt-3 border-t border-[#E3EEF9] pt-3 text-sm">
+          <dl className="space-y-2">
+            {days > 0 && <>
+              <div className="flex justify-between gap-3"><dt>{days} {days === 1 ? "day" : "days"} × {paymentPeso(dailyRate ?? 0)}</dt><dd>{paymentPeso(total)}</dd></div>
+              <div className="flex justify-between gap-3 font-semibold"><dt>Down payment ({Number(percent.toFixed(2))}%) · pay now</dt><dd>{paymentPeso(reservation)}</dd></div>
+              <div className="flex justify-between gap-3 text-[#5B6F89]"><dt>Balance at pickup</dt><dd>{paymentPeso(balanceAtPickup)}</dd></div>
+            </>}
+            {days === 0 && agent && <div className="flex justify-between gap-3 font-semibold"><dt>Rental per day</dt><dd>{paymentPeso(dailyRate ?? 0)}</dd></div>}
+            {hasSafetyDeposit && <div className="flex justify-between gap-3 font-semibold"><dt>Safety deposit · pay owner at pickup</dt><dd>{paymentPeso(deposit)}</dd></div>}
+          </dl>
+          {hasSafetyDeposit && <p className="mt-2 text-[13px] text-[#5B6F89]">{safetyDepositCopy}</p>}
         </div>}
         {!rate && <p role="status" className="mt-3 text-sm text-[#5B6F89]">This mode is not available for this car.</p>}
         {(availabilityError || bookingError === "availability") && <div className="mt-3"><AvailabilityRetry/></div>}
         {dateConflict && <div className="mt-3"><ListingDatesConflict {...datePicker}/></div>}
         {bookingError === "unavailable" && !dateConflict && <p role="alert" className="mt-3 rounded-xl bg-[#FDE8E8] p-3 text-sm text-[#A12A2A]">Choose different dates and try again.</p>}
-        {car.vehicle_type === "motorcycle" && <div className="mt-5 rounded-xl bg-[#f5f8ff] p-4 text-[13px] leading-5 text-[#51657F]"><p className="font-semibold text-[#0F2342]">Before you ride</p><p className="mt-1">Use a verified motorcycle license class, wear a helmet, and follow the fuel, damage, and deposit rules. Maximum two riders.</p></div>}{customerVerification && (!customerVerification.approved || !customerVerification.hasDocuments) && <div role="status" className="mt-5 rounded-xl border border-[#f0dfb9] bg-[#fffaf0] p-3.5 text-[13px] leading-5 text-[#76551b]"><p className="font-semibold">Account verification required before booking</p><p className="mt-1">{customerVerification.hasDocuments ? "Your ID and driver’s license are uploaded. Please wait for your account to be verified before booking." : "Upload your government ID and driver’s license, then wait for your account to be verified before booking."} <Link href="/account/profile?section=documents" className="font-semibold underline">View account verification</Link></p></div>}
+        {car.vehicle_type === "motorcycle" && <div className="mt-5 rounded-xl bg-[#f5f8ff] p-4 text-[13px] leading-5 text-[#51657F]"><p className="font-semibold text-[#0F2342]">Before you ride</p><p className="mt-1">Use a verified motorcycle license class, wear a helmet, and follow the fuel and damage rules. Maximum two riders.</p></div>}{customerVerification && (!customerVerification.approved || !customerVerification.hasDocuments) && <div role="status" className="mt-5 rounded-xl border border-[#f0dfb9] bg-[#fffaf0] p-3.5 text-[13px] leading-5 text-[#76551b]"><p className="font-semibold">Account verification required before booking</p><p className="mt-1">{customerVerification.hasDocuments ? "Your ID and driver’s license are uploaded. Please wait for your account to be verified before booking." : "Upload your government ID and driver’s license, then wait for your account to be verified before booking."} <Link href="/account/profile?section=documents" className="font-semibold underline">View account verification</Link></p></div>}
         {car.vehicle_type === "motorcycle" && customerVerification !== null && !motorcycleLicenseAllowed && <div role="status" className="mt-5 rounded-xl border border-[#f0dfb9] bg-[#fffaf0] p-3.5 text-[13px] leading-5 text-[#76551b]"><p className="font-semibold">Your license is not yet verified for motorcycles.</p><p className="mt-1">Update your documents and we will review it. <Link href="/account/profile?section=documents" className="font-semibold underline">Update documents</Link></p></div>}
         {(bookingsPaused || bookingUnavailable || bookingError === "paused") && <p role="status" className="mt-4 rounded-xl bg-[#fffaf0] p-3 text-sm text-[#76551b]">{bookingsPaused || bookingError === "paused" ? "Bookings are temporarily paused" : "Booking requests are temporarily unavailable. Try again shortly."}</p>}
-        {bookingError && !["paused", "availability", "unavailable"].includes(bookingError) && !(bookingError === "taken" && dateConflict) && <div role="alert" className="mt-3 rounded-xl bg-[#fff5f3] p-3 text-[13px] leading-5 text-[#9a3c30]">{bookingError === "customer_archived" ? "Your account cannot make new bookings right now. Contact us for help." : bookingError === "policy" ? "Please accept the cancellation policy to continue." : bookingError === "details" ? "Add a pickup location, pickup time, and itinerary notes to continue." : bookingError === "dates" ? "Choose valid rental dates starting today or later." : bookingError === "documents" ? <>Bookings require your government ID and driver’s license. <Link href="/account/profile?section=documents" className="font-semibold underline">Upload your documents</Link>.</> : bookingError === "license_class" ? <>Your license is not yet verified for motorcycles. <Link href="/account/profile" className="font-semibold underline">Update your documents</Link>.</> : bookingError === "verification" ? <>Your documents are on file, but your account must be verified before booking. <Link href="/account/profile?section=documents" className="font-semibold underline">Check verification status</Link>.</> : bookingError === "taken" ? "Someone just booked these dates. Please choose other dates." : bookingError === "listing" ? "This listing isn’t accepting bookings right now. Please choose another car or contact the owner." : "We couldn’t verify availability right now. Please try again."}</div>}
+        {bookingError && !["paused", "availability", "unavailable"].includes(bookingError) && !(bookingError === "taken" && dateConflict) && <div role="alert" className="mt-3 rounded-xl bg-[#fff5f3] p-3 text-[13px] leading-5 text-[#9a3c30]">{bookingError === "agent_quote" ? "The price changed. Review the updated total before booking." : bookingError === "agent_self" ? "You can’t book through your own agent link. Open the listing directly to book at the owner’s rate." : bookingError === "customer_archived" ? "Your account cannot make new bookings right now. Contact us for help." : bookingError === "policy" ? "Please accept the cancellation policy to continue." : bookingError === "details" ? "Add a pickup location, pickup time, and itinerary notes to continue." : bookingError === "dates" ? "Choose valid rental dates starting today or later." : bookingError === "documents" ? <>Bookings require your government ID and driver’s license. <Link href="/account/profile?section=documents" className="font-semibold underline">Upload your documents</Link>.</> : bookingError === "license_class" ? <>Your license is not yet verified for motorcycles. <Link href="/account/profile" className="font-semibold underline">Update your documents</Link>.</> : bookingError === "verification" ? <>Your documents are on file, but your account must be verified before booking. <Link href="/account/profile?section=documents" className="font-semibold underline">Check verification status</Link>.</> : bookingError === "taken" ? "Someone just booked these dates. Please choose other dates." : bookingError === "listing" ? "This listing isn’t accepting bookings right now. Please choose another car or contact the owner." : "We couldn’t verify availability right now. Please try again."}</div>}
         <div className="mt-4 hidden items-center gap-3 md:flex">{priceSummary}{reserveButton(priceSummary ? "ml-auto" : "w-full")}</div>
       </aside>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E3EEF9] bg-white pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:hidden">

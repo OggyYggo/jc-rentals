@@ -57,7 +57,7 @@ export function BookingPaymentOptions({ options, bookingId, customerId, referenc
   }
 
   return <>
-    <h1 className="sr-only">{proofStep ? "Send proof" : "Pay deposit"}</h1>
+    <h1 className="sr-only">{proofStep ? "Send proof" : "Pay down payment"}</h1>
     <PaymentSteps proof={proofStep} className="md:hidden" />
     <PaymentSteps proof={proofChosen} className="hidden md:flex" />
     <div className="grid min-w-0 items-start gap-5 md:grid-cols-2">

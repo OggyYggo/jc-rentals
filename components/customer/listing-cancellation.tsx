@@ -10,8 +10,8 @@ export function ListingCancellation({ start, hours, percent, pickupHour, reserva
     <p>{deadline ? `Free cancellation until ${formatCutoff(deadline.toISOString())}` : `Free cancellation until ${hours} hours before pickup`}</p>
     <details>
       <summary className="cursor-pointer font-semibold">Cancellation policy</summary>
-      <p className="mt-2">{cancellationRule(hours, percent)} If the owner cancels, the verified reservation payment is refunded in full.</p>
-      {reservation > 0 && <p className="mt-1">On an estimated reservation payment of {refundMoney(reservation)}, a late cancellation would keep {refundMoney(fee)} and refund {refundMoney(reservation - fee)}.</p>}
+      <p className="mt-2">{cancellationRule(hours, percent)} If the owner cancels, the verified down payment is refunded in full.</p>
+      {reservation > 0 && <p className="mt-1">On an estimated down payment of {refundMoney(reservation)}, a late cancellation would keep {refundMoney(fee)} and refund {refundMoney(reservation - fee)}.</p>}
       <p className="mt-1">{refundOwnerCopy}</p>
     </details>
   </div>;

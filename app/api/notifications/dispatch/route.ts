@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { downPaymentNotificationCopy } from "@/lib/notifications/payment-copy";
+import { paymentPeso } from "@/lib/payment-format";
 import { sendPush } from "@/lib/notifications/push";
 
-type NotificationRow = { id: string; user_id: string; type: string; title: string; body: string | null; url: string | null; channels: string[]; critical: boolean; email_sent_at: string | null; push_sent_at: string | null; delivery_attempts: number };
+type NotificationRow = { booking_id?: string | null; id: string; user_id: string; type: string; title: string; body: string | null; url: string | null; channels: string[]; critical: boolean; email_sent_at: string | null; push_sent_at: string | null; delivery_attempts: number };
 
 export async function POST(request: Request) {
   const secret = process.env.NOTIFY_WEBHOOK_SECRET;
@@ -48,9 +50,17 @@ async function deliver(db: NonNullable<ReturnType<typeof createAdminClient>>, ro
       if (error || !data.user?.email) throw new Error("Notification recipient email is unavailable.");
 
       const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+      const title = downPaymentNotificationCopy(row.title);
+      let body = downPaymentNotificationCopy(row.body ?? "");
+      if (row.booking_id) {
+        const { data: booking, error: bookingError } = await db.from("bookings").select("agent_name,total_price")
+          .eq("id",row.booking_id).eq("customer_id",row.user_id).maybeSingle();
+        if (bookingError) throw new Error("Booking summary unavailable.");
+        if (booking?.agent_name) body += `\n\nRental total: ${paymentPeso(Number(booking.total_price))}. Booked through ${booking.agent_name}.`;
+      }
       const variables: Record<string, string> = {
-        TITLE: row.title,
-        BODY: row.body ?? "",
+        TITLE: title,
+        BODY: body,
         BUTTON_LABEL: "Open in Kuyog Bohol",
         SETTINGS_URL: `${site}/notifications/settings`,
       };
@@ -59,7 +69,7 @@ async function deliver(db: NonNullable<ReturnType<typeof createAdminClient>>, ro
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [data.user.email], subject: row.title, template: { id: templateId, variables } }),
+        body: JSON.stringify({ from, to: [data.user.email], subject: title, template: { id: templateId, variables } }),
       });
       if (!response.ok) throw new Error(`Resend ${response.status}: ${await response.text()}`);
       patch.email_sent_at = new Date().toISOString();

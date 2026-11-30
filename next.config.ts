@@ -34,7 +34,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  logging: { incomingRequests: { ignore: [/\/staff\/accept/, /%2fstaff%2faccept/i, /(?:\/|%2f)p(?:\/|%2f)[a-f0-9]{64}/i] } },
+  logging: { incomingRequests: { ignore: [/\/(?:staff|agent)\/accept/, /%2f(?:staff|agent)%2faccept/i, /(?:\/|%2f)p(?:\/|%2f)[a-f0-9]{64}/i] } },
   async redirects() {
     return [{ source: "/account/documents", destination: "/account/profile?section=documents", permanent: false }];
   },
@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       ...["/owner/scan", "/staff/scan"].map(source => ({ source, headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] })),
-      ...["/p/:token", "/account/bookings/:id/pickup/:path*", "/api/pickup/:path*", "/staff/:path*"].map(source => ({
+      ...["/p/:token", "/account/bookings/:id/pickup/:path*", "/api/pickup/:path*", "/staff/:path*", "/agent/:path*"].map(source => ({
         source,
         headers: [
           { key: "Cache-Control", value: "private, no-store" },

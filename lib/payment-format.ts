@@ -10,7 +10,13 @@ export function paymentPeso(value: number) {
   return new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
 }
 
-export const safetyDepositCopy = "Held by the owner and refundable after the vehicle is returned in good condition. Not part of this online payment.";
+export function downPaymentQuote(total: number, rate: number) {
+  const fraction = Math.max(0.1, Math.min(1, rate));
+  const dueNow = Math.round(total * fraction * 100) / 100;
+  return { dueNow, balanceAtPickup: total - dueNow, percent: fraction * 100 };
+}
+
+export const safetyDepositCopy = "Refundable. The owner returns it after the vehicle comes back in good condition.";
 
 export function paymentDeadline(booking: { payment_due_at: string | null; payment_resubmit_due_at: string | null }) {
   return [booking.payment_due_at, booking.payment_resubmit_due_at].filter(Boolean).sort().at(-1);

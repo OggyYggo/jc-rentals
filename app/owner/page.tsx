@@ -47,7 +47,7 @@ export default async function OwnerOverviewPage() {
   const today = manilaDate.format(now);
   const [{ data: cars }, { data: bookings }, { data: contacts }, { data: creditState }, { data: reviewSummary }, workCounts, handovers] = await Promise.all([
     supabase.from("cars").select("id, brand, model, year, is_active, allows_self_drive, allows_with_driver").eq("owner_id", owner.id),
-    supabase.from("bookings").select("id, reference, start_date, end_date, total_price, cancel_fee_amount, owner_earnings, status, created_at, customer_id, car:cars!bookings_car_id_fkey(brand, model)").eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(100),
+    supabase.from("bookings").select("id, reference, start_date, end_date, total_price, agent_markup_total, cancel_fee_amount, owner_earnings, status, created_at, customer_id, car:cars!bookings_car_id_fkey(brand, model)").eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(100),
     supabase.from("owner_booking_contacts").select("booking_id, full_name, phone"),
     supabase.rpc("owner_credit_state", { p_owner_id: owner.id }).maybeSingle<CreditState>(),
     supabase.rpc("owner_review_counts").maybeSingle<{ rating_avg: number; rating_count: number; unanswered: number }>(),

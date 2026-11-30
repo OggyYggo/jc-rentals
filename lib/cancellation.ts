@@ -6,7 +6,7 @@ export function refundSupportCopy(days: number) {
 }
 
 export function cancellationRule(hours: number, percent: number) {
-  return `Cancel at least ${hours} hours before pickup for a full refund. After the cutoff, the owner keeps ${percent}% of your verified reservation payment.`;
+  return `Cancel at least ${hours} hours before pickup for a full refund. After the cutoff, the owner keeps ${percent}% of your verified down payment.`;
 }
 
 export function formatCutoff(date: string) {

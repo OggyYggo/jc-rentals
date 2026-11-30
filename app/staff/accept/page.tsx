@@ -51,6 +51,6 @@ export default async function StaffAcceptPage({ searchParams }: PageProps<"/staf
       </div>}
     </section>
     {!correct && !showAccountChoices && <AuthForm key={authMode} mode={authMode} configured next={path}
-      staffInvite={{ email:invite.email,name:invite.display_name }} />}
+      invitedAccount={{ email:invite.email,name:invite.display_name }} />}
   </main>;
 }

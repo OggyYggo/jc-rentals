@@ -32,13 +32,13 @@ const organizationJsonLd = {
 };
 const steps = [
   { Icon: CalendarCheck, title: "Choose your vehicle", desc: "Pick your dates, Self-drive or With driver, and a car." },
-  { Icon: BadgeCheck, title: "Pay a small deposit", desc: "Scan the QR and upload your proof of payment." },
+  { Icon: BadgeCheck, title: "Pay a down payment", desc: "Scan the QR and upload your proof of payment." },
   { Icon: MessageSquare, title: "Pick up and go", desc: "Meet the owner or driver, pay the balance, and enjoy Bohol." },
 ];
 const faq = [
-  ["What do I need to rent self-drive?", "A valid driver's license, a valid ID, and a small deposit to book."],
+  ["What do I need to rent self-drive?", "A valid driver's license, a valid ID, and a down payment to book."],
   ["Can I book with a driver instead?", "Yes. You do not need a driver's license for a booking with a driver."],
-  ["How do I pay?", "Pay a small deposit by QR to confirm your booking. You pay the balance to the owner at pickup."],
+  ["How do I pay?", "Pay a down payment by QR to confirm your booking. You pay the balance to the owner at pickup."],
   ["What if I need to cancel?", "You can cancel from My bookings before your start date while the booking is still pending. See the cancellation policy for details."],
   ["Is fuel included?", "It depends on the listing. Fuel terms are shown on each car page."],
   ["Where do I pick up?", "Pickup details are shown on the car page and confirmed after booking."],
@@ -46,7 +46,7 @@ const faq = [
 const trustItems: [LucideIcon, string][] = [
   [ShieldCheck, "Verified local owners"],
   [Wallet, "Clear prices, no hidden fees"],
-  [CarFront, "Small deposit to book"],
+  [CarFront, "Down payment to book"],
   [FileText, "Documents kept private"],
 ];
 const perks: [LucideIcon, string, string][] = [

@@ -28,10 +28,12 @@ const navItems = [
   { href: "/owner/credits", label: "Credits", icon: WalletCards },
   { href: "/owner/reviews", label: "Reviews", icon: Star },
   { href: "/owner/payment-settings", label: "Payment settings", icon: WalletCards },
+  { href: "/owner/deposits", label: "Deposits", icon: BadgeDollarSign },
   { href: "/owner/calendar", label: "Calendar", icon: CalendarRange },
   { href: "/owner/earnings", label: "Earnings", icon: CircleDollarSign },
   { href: "/owner/help", label: onboardingCopy.en.sidebarHelp, icon: CircleHelp },
   { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
+  { href: "/owner/agents", label: "Agents", icon: UsersRound },
 ];
 
 export function OwnerShell({ children, email, businessName, pendingBookings, bookingRequests, unansweredReviews, userId }: { children: ReactNode; email: string; businessName: string; pendingBookings: number; bookingRequests: number; unansweredReviews: number; userId: string }) {
@@ -46,7 +48,7 @@ export function OwnerShell({ children, email, businessName, pendingBookings, boo
 
   return (
     <div className="group/workspace min-h-screen bg-[#f4f7fc] text-[#26364e] lg:flex">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[250px] flex-col border-r border-[#e8edf4] bg-white px-4 pb-5 pt-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[250px] flex-col overflow-y-auto border-r border-[#e8edf4] bg-white px-4 pb-5 pt-5 lg:flex">
         <Link href="/owner" className="flex items-center gap-3 px-2 pb-7"><Logo size={40} /><span><span className="block text-sm font-semibold tracking-tight text-[#24364f]">Kuyog Bohol</span><span className="mt-0.5 block text-[10px] text-[#8b97a8]">Owner workspace</span></span></Link>
         <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[#a0aaba]">Menu</p>{navigation()}
         <div className="mt-auto rounded-xl border border-[#e8edf4] bg-[#f8faff] p-3.5"><p className="text-[11px] font-semibold text-[#3c4c63]">Need help?</p><p className="mt-1 text-[10px] leading-4 text-[#8793a3]">Talk to our local owner support team.</p><Link href="/contact" className="mt-2 inline-block text-[10px] font-semibold text-[#2457d6]">Contact support →</Link></div>

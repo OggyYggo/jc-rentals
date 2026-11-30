@@ -8,7 +8,7 @@ import { BookingStepper } from "@/components/customer/booking-progress";
 import { createClient } from "@/lib/supabase/server";
 import { bookingIdPattern, type PickupPass } from "@/lib/pickup/model";
 import { pickupOrigin } from "@/lib/pickup/origin";
-import { paymentDate, paymentPeso } from "@/lib/payment-format";
+import { paymentDate, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
 import { CustomerQrTip } from "@/components/onboarding/customer-tips";
 
 export const instant = false;
@@ -53,7 +53,7 @@ export default async function PickupPage({ params }: { params: Promise<{ id: str
         <p>{pass.start_date} to {pass.end_date}{pass.pickup_time && ` · Pickup ${pass.pickup_time.slice(0, 5)} Manila time`}</p>
         <p>Pass valid {pass.valid_from} to {pass.valid_until} (Manila time)</p>
         <p>Balance at pickup · <strong>{paymentPeso(pass.balance_at_pickup)}</strong></p>
-        {pass.mode === "self_drive" && pass.deposit_amount > 0 && <p>Refundable safety deposit · {paymentPeso(pass.deposit_amount)}</p>}
+        {pass.mode === "self_drive" && pass.deposit_amount > 0 && <div><p>Safety deposit · pay owner at pickup · {paymentPeso(pass.deposit_amount)}</p><p className="mt-1 text-[13px] text-[#5B6F89]">{safetyDepositCopy}</p></div>}
       </div>
       <p className="mt-3 hidden text-sm md:block">Show this to the owner. Bring your driver’s license and government ID.</p>
       {origin && pass.token && <a href={`/account/bookings/${id}/pickup/image`} className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0A3D91] px-3 text-sm font-semibold text-white max-md:h-[52px] max-md:rounded-full">Save as image</a>}
@@ -71,6 +71,10 @@ export default async function PickupPage({ params }: { params: Promise<{ id: str
         <li>Pay any remaining balance{pass.mode === "self_drive" && pass.deposit_amount > 0 && " and the refundable safety deposit"}.</li>
         <li>The owner marks the vehicle as picked up.</li>
       </ol>
+    </section>}
+    {pass.agent_name && <section aria-label="Booking price" className="mt-4 space-y-1 rounded-2xl border border-[#D6E6F7] bg-white p-4 text-sm text-[#0F2342]">
+      <p>Booked through {pass.agent_name}</p>
+      {pass.total_price !== undefined && <p>Rental total · <strong>{paymentPeso(pass.total_price)}</strong></p>}
     </section>}
     </div>
   </main>;

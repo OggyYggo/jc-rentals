@@ -1,12 +1,14 @@
 "use client";
 
+import { paymentPeso } from "@/lib/payment-format";
+import type { OwnerSafetyDeposits } from "@/lib/owner-safety-deposits";
 import { runWithAlerts } from "@/lib/alerts/run";
 import { AdminPaymentOptionReview, type ReviewOption } from "@/components/admin/payment-option-review";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-type Owner = {
+type Owner = OwnerSafetyDeposits & {
   id: string;
   business_name: string;
   is_active: boolean;
@@ -96,7 +98,12 @@ export function AdminOwnerPaymentTerms({
         <h2 className="font-semibold">Payment terms</h2>
         <label className="block text-sm">Fee mode<select name="fee_mode" defaultValue={owner.fee_mode} className="mt-1 block w-full rounded border p-2"><option value="credits">Prepaid credits</option><option value="invoice">Monthly invoice</option></select></label>
         <label className="block text-sm">Commission percent<input name="commission" type="number" min="0" max="100" step="0.1" defaultValue={Number(owner.commission_rate) * 100} className="mt-1 block w-full rounded border p-2" /></label>
-        <label className="block text-sm">Deposit percent<input name="deposit" type="number" min="10" max="100" step="1" defaultValue={owner.deposit_percent === null ? "" : Number(owner.deposit_percent) * 100} placeholder="Use platform default" className="mt-1 block w-full rounded border p-2" /></label>
+        <label className="block text-sm">Down payment percent<input name="deposit" type="number" min="10" max="100" step="1" defaultValue={owner.deposit_percent === null ? "" : Number(owner.deposit_percent) * 100} placeholder="Use platform default" className="mt-1 block w-full rounded border p-2" /></label>
+        <p className="text-sm"><strong>Safety deposit:</strong>{" "}
+          {owner.safety_deposit_mode === "required"
+            ? `Required: cars ${paymentPeso(Number(owner.safety_deposit_car))}, motorcycles ${paymentPeso(Number(owner.safety_deposit_motorcycle))}`
+            : "None"}
+        </p>
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">{busy ? "Saving…" : "Save terms"}</button>
       </form>
     </div>

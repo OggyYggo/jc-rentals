@@ -59,6 +59,6 @@ export function OwnerDepositCard({ amount, booking, timeLeft, option, flags, onR
       </p> : <span />}
       {flags && <span className="shrink-0 rounded-full bg-[#FFF2D6] px-2 py-1 text-xs font-semibold text-[#8A5A00]">{flags}</span>}
     </div>}
-    <button type="button" onClick={onReview} className="min-h-[46px] w-full rounded-xl bg-[#0A47B1] px-3 text-sm font-semibold text-white hover:bg-[#0A3D91] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A47B1]">Review deposit</button>
+    <button type="button" onClick={onReview} className="min-h-[46px] w-full rounded-xl bg-[#0A47B1] px-3 text-sm font-semibold text-white hover:bg-[#0A3D91] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A47B1]">Review down payment</button>
   </article>;
 }

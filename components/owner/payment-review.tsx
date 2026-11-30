@@ -98,7 +98,7 @@ export function OwnerPaymentReview({ payments, admin = false }: { payments: Paym
       },
       confirm: approve ? {
         title: admin ? "Confirm on behalf of the owner?" : "Confirm this payment?",
-        text: `Record the ${paymentPeso(payment.amount)} reservation payment for ${payment.booking?.reference ?? "this booking"}.`,
+        text: `Record the ${paymentPeso(payment.amount)} down payment for ${payment.booking?.reference ?? "this booking"}.`,
         confirmText: "Confirm payment",
       } : undefined,
       reason: approve ? (admin ? {
@@ -134,8 +134,8 @@ export function OwnerPaymentReview({ payments, admin = false }: { payments: Paym
   }
 
   if (!payments.length) return admin
-    ? <p className="rounded-xl border bg-white p-10 text-center text-sm text-slate-500">No deposits waiting for review.</p>
-    : <PaymentQueueEmpty>No deposits waiting for review.</PaymentQueueEmpty>;
+    ? <p className="rounded-xl border bg-white p-10 text-center text-sm text-slate-500">No down payments waiting for review.</p>
+    : <PaymentQueueEmpty>No down payments waiting for review.</PaymentQueueEmpty>;
   const rows = payments.map((payment) => {
     const input = inputs[payment.id] ?? { amount: "", reference: "" };
     const reference = normalizePaymentReference(payment.reference_no ?? "");
@@ -191,13 +191,13 @@ export function OwnerPaymentReview({ payments, admin = false }: { payments: Paym
     };
 
     return {
-      detail: selected ? <section key={payment.id} ref={depositDetail} tabIndex={-1} aria-label="Review deposit" className="min-w-0 scroll-mt-24 space-y-3 font-body text-[#0F2342] focus:outline-none">
+      detail: selected ? <section key={payment.id} ref={depositDetail} tabIndex={-1} aria-label="Review down payment" className="min-w-0 scroll-mt-24 space-y-3 font-body text-[#0F2342] focus:outline-none">
           <button type="button" onClick={() => setDetailOpen(false)} disabled={Boolean(busy)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[#0A3D91] focus-visible:outline-2 disabled:opacity-50">
-            <ArrowLeft size={17} aria-hidden="true" /> Deposits
+            <ArrowLeft size={17} aria-hidden="true" /> Payments
           </button>
           <header className="space-y-1 rounded-2xl bg-[#0A47B1] p-4 text-white">
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <h2 className="font-heading text-sm font-semibold">Deposit to confirm</h2>{timeChip}
+              <h2 className="font-heading text-sm font-semibold">Down payment to confirm</h2>{timeChip}
             </div>
             <p className="break-words font-heading text-[30px] font-bold tabular-nums">{amount}</p>
             <p className="break-words text-sm text-[#EAF4FF]">{bookingLabel}</p>
@@ -214,7 +214,7 @@ export function OwnerPaymentReview({ payments, admin = false }: { payments: Paym
       desktop: <PaymentQueueCard key={payment.id} title={bookingLabel} amount={amount}
           badge={timeChip || <PaymentQueueBadge label="Needs review" tone="amber" />}
           detail={deadline && <span>Review by {reviewDeadline(deadline)}</span>}
-          action="Review deposit">
+          action="Review down payment">
           <OwnerDepositDetails {...formProps} />
         </PaymentQueueCard>,
     };

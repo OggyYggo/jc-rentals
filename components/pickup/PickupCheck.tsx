@@ -196,11 +196,11 @@ export function PickupCheck({ lookup, credential, admin = false, onCancel, staff
       <div><dt className="text-slate-600">Vehicle</dt><dd className="break-words font-semibold">{lookup.vehicle_label}{lookup.plate && ` · ${lookup.plate}`}</dd></div>
       <div><dt className="text-slate-600">Rental dates</dt><dd>{lookup.start_date} to {lookup.end_date}</dd></div>
       <div><dt className="text-slate-600">Booking</dt><dd className="break-words">{lookup.reference} · {lookup.mode === "self_drive" ? "Self-drive" : "With driver"}</dd></div>
-      {lookup.mode === "self_drive" && lookup.deposit_amount > 0 && <div><dt className="text-slate-600">Refundable safety deposit</dt><dd>{paymentPeso(lookup.deposit_amount)}</dd></div>}
+      {lookup.mode === "self_drive" && lookup.deposit_amount > 0 && <div><dt className="text-slate-600">{isReturn ? "Safety deposit held" : "Safety deposit to collect"}</dt><dd>{paymentPeso(lookup.deposit_amount)}</dd></div>}
     </dl>
     {!isReturn && staff && <p className="rounded-xl border bg-white p-3 text-sm font-semibold">{lookup.documents_verified ? "Documents verified" : "Documents unverified"}</p>}
     {!isReturn && !staff && <dl className="grid grid-cols-2 gap-2 rounded-xl border bg-white p-4 text-sm">
-      {[["Reservation deposit", "Paid"], ["License", lookup.license_ok ? "Verified" : "Unverified"],
+      {[["Down payment", "Paid"], ["License", lookup.license_ok ? "Verified" : "Unverified"],
         ["Government ID", lookup.id_ok ? "Verified" : "Unverified"], ["Pickup date", lookup.pickup_today ? "Today" : lookup.start_date]].map(([label,value]) =>
         <div key={label}><dt className="text-slate-600">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
     </dl>}

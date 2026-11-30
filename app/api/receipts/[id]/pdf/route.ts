@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { paymentDate, safetyDepositCopy } from "@/lib/payment-format";
-import { confirmationFooter, receiptStatuses, type Receipt } from "@/lib/payment-receipt";
+import { receiptSafetyDeposit, confirmationFooter, receiptStatuses, type Receipt } from "@/lib/payment-receipt";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -60,10 +60,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   line(`Payment channel: ${d.channel}`);
   line(`Confirmed: ${paymentDate(receipt.created_at)} Manila time`);
   y -= 12;
-  line(`Reservation deposit paid: ${currency(d.amount)}`, 13, true);
+  if (d.agent_name) line(`Booked through ${d.agent_name}`);
+  if (d.agent_name && d.total !== undefined) line(`Rental total: ${currency(d.total)}`, 13, true);
+  line(`Down payment paid: ${currency(d.amount)}`, 13, true);
   line(`Balance due at pickup: ${currency(d.balance)}`, 13, true);
-  if (d.safety_deposit !== null) {
-    line(`Safety deposit: ${currency(d.safety_deposit)}`, 13, true);
+  const safetyDeposit = receiptSafetyDeposit(d);
+  if (safetyDeposit !== null) {
+    line(`Safety deposit: ${currency(safetyDeposit)}`, 13, true);
     line(safetyDepositCopy);
   }
   y -= 14;

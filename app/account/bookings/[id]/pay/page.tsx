@@ -26,7 +26,7 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login");
   const { data: booking } = await db.from("bookings")
-    .select("id,reference,status,mode,start_date,end_date,rental_starts_at,car:cars!bookings_car_id_fkey(brand,model),deposit_amount,payment_due_at,payment_resubmit_due_at,review_due_at,amount_due_now,balance_at_pickup,total_price,cancel_free_until,cancel_fee_percent,amount_paid_online")
+    .select("id,reference,status,mode,agent_name,start_date,end_date,rental_starts_at,car:cars!bookings_car_id_fkey(brand,model),deposit_amount,payment_due_at,payment_resubmit_due_at,review_due_at,amount_due_now,balance_at_pickup,total_price,cancel_free_until,cancel_fee_percent,amount_paid_online")
     .eq("id", id).eq("customer_id", user.id).maybeSingle();
   if (!booking) notFound();
   const [{ data: proofs, error: proofError }, { data: receipt }, { data: disputes }, { data: pickup }, { data: refund }] = await Promise.all([
@@ -43,6 +43,7 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
   }).format(new Date(deadline));
   const status = customerBookingStatus(booking.status, proofs);
   const confirmed = status === "confirmed";
+  const hasSafetyDeposit = booking.mode === "self_drive" && booking.deposit_amount > 0;
   const inReview = status === "payment_review";
   const proof = (confirmed ? proofs?.find(payment => payment.status === "verified")
     : inReview ? proofs?.find(payment => payment.status === "pending") : undefined) ?? proofs?.[0];
@@ -73,6 +74,10 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
         </div>
       </>}
     </>}
+    {booking.agent_name && <p className="mt-3 rounded-xl bg-[#EAF4FF] p-3 text-sm font-semibold text-[#0A3D91]">
+      Booked through {booking.agent_name} · Rental total {paymentPeso(booking.total_price)}
+    </p>}
+    {!available && !confirmed && !receipt && hasSafetyDeposit && <p className="mt-4 text-sm">Safety deposit · {paymentPeso(booking.deposit_amount)}. {safetyDepositCopy}</p>}
     {available && <>
       {proof?.status === "rejected" && <div className="rounded-lg bg-amber-50 p-3 text-sm">
         <p className="font-semibold">Your proof was rejected</p>
@@ -80,26 +85,30 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
         <p>Check your transfer history before sending any additional payment.</p>
       </div>}
       <BookingPaymentOptions options={options} bookingId={id} customerId={user.id} reference={booking.reference}
-        amount={Number(booking.amount_due_now)} retry={proof?.status === "rejected"} paySummary={
+        amount={Number(booking.amount_due_now)} retry={proof?.status === "rejected"} paySummary={<>
           <section className="space-y-2 rounded-2xl bg-[#0A47B1] p-4 text-white">
-            <h2 className="font-heading font-semibold">Amount to pay now</h2>
+            <h2 className="font-heading font-semibold">Down payment · pay now</h2>
             <p className="break-words text-4xl font-bold">{paymentPeso(booking.amount_due_now)}</p>
             <CopyButton mobileTouch label="Copy amount" value={Number(booking.amount_due_now).toFixed(2)} />
             {deadline && <><PaymentCountdown deadline={deadline} now={now} />
               <p className="text-sm">Pay by {payBy}</p></>}
           </section>
-        }>
-        <section className="space-y-2">
-          <p className="text-sm">Balance at pickup · {paymentPeso(booking.balance_at_pickup)}</p>
-          {booking.mode === "self_drive" && <p className="text-sm">Safety deposit · {paymentPeso(booking.deposit_amount)}. {safetyDepositCopy}</p>}
-          <BookingCancellationPolicy booking={booking} now={now} />
-        </section>
+          <section aria-label="Due at pickup" className="mt-3 space-y-2 rounded-xl border border-[#D6E6F7] bg-white px-4 py-3 text-sm">
+            <dl className="space-y-2">
+              <div className="flex justify-between gap-3"><dt>Balance at pickup</dt><dd>{paymentPeso(booking.balance_at_pickup)}</dd></div>
+              {hasSafetyDeposit && <div className="flex justify-between gap-3"><dt>Safety deposit · pay owner at pickup</dt><dd>{paymentPeso(booking.deposit_amount)}</dd></div>}
+            </dl>
+            {hasSafetyDeposit && <p className="text-[13px] text-[#5B6F89]">{safetyDepositCopy}</p>}
+          </section>
+        </>}>
+        <BookingCancellationPolicy booking={booking} now={now} />
       </BookingPaymentOptions>
     </>}
     {confirmed && <section role="status" className="mt-4 space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 max-md:rounded-2xl max-md:bg-[#E3F7EA] max-md:text-[#12703A]">
       <h2 className="font-semibold">Payment confirmed</h2>
-      <p>Reservation payment received · {paymentPeso(paid)}</p>
+      <p>Down payment received · {paymentPeso(paid)}</p>
       <p className="hidden md:block">Balance at pickup · {paymentPeso(booking.balance_at_pickup)}</p>
+      {!receipt && hasSafetyDeposit && <p className="hidden md:block">Safety deposit · {paymentPeso(booking.deposit_amount)}. {safetyDepositCopy}</p>}
     </section>}
     {["cancelled", "completed", "expired"].includes(booking.status) && <p role="status" className="mt-4 text-sm">This booking is {booking.status}. You can still view its payment and refund records here.</p>}
     {inReview && <section role="status" className="mt-4 space-y-3 rounded-2xl border border-[#D6E6F7] bg-white p-4 text-sm">
@@ -119,10 +128,11 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
         {car && <p className="mt-2 font-semibold">{car.brand} {car.model}</p>}
         <p className="mt-1 text-sm">{booking.start_date} to {booking.end_date}</p>
         <dl className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between gap-2"><dt>Reservation paid</dt><dd>{paymentPeso(paid)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Down payment paid</dt><dd>{paymentPeso(paid)}</dd></div>
           <div className="flex justify-between gap-2"><dt>Balance at pickup</dt><dd>{paymentPeso(booking.balance_at_pickup)}</dd></div>
-          {booking.mode === "self_drive" && booking.deposit_amount > 0 && <div className="flex justify-between gap-2"><dt>Refundable safety deposit</dt><dd>{paymentPeso(booking.deposit_amount)}</dd></div>}
+          {hasSafetyDeposit && <div className="flex justify-between gap-2"><dt>Safety deposit · pay owner at pickup</dt><dd>{paymentPeso(booking.deposit_amount)}</dd></div>}
         </dl>
+        {hasSafetyDeposit && <p className="mt-2 text-sm text-[#5B6F89]">{safetyDepositCopy}</p>}
       </section>
       <section className={mobileCard}>
         <h2 className="font-heading font-semibold">Pickup</h2>

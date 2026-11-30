@@ -7,7 +7,7 @@ export type PickupPass = {
   state: "not_ready" | "ready" | "today" | "return_ready" | "used" | "expired" | "cancelled";
   reference: string; vehicle_label: string; mode: string;
   start_date: string; end_date: string; pickup_time: string | null;
-  balance_at_pickup: number; deposit_amount: number; valid_from: string; valid_until: string;
+  balance_at_pickup: number; deposit_amount: number; agent_name?: string | null; total_price?: number; valid_from: string; valid_until: string;
   used_at: string | null; token?: string; backup_code?: string; rotations?: number;
 };
 

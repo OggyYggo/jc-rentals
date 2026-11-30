@@ -30,7 +30,7 @@ export default async function VerifyConfirmation({ params }: { params: Promise<{
     <dl className="mt-5 grid gap-3 rounded-xl border bg-white p-5 text-sm">
       {[
         ["Confirmation number", data.receipt_no], ["Status", receiptStatuses[data.status]],
-        ["Paid amount", paymentPeso(data.amount)], ["Date (Manila)", paymentDate(data.created_at)],
+        ["Down payment paid", paymentPeso(data.amount)], ["Date (Manila)", paymentDate(data.created_at)],
         ["Vehicle", data.vehicle], ["Rental business", data.owner_name],
       ].map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd>{value}</dd></div>)}
     </dl>

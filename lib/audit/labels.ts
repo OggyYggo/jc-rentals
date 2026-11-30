@@ -12,6 +12,13 @@ const entityLabels: Partial<Record<Entity, string>> = {
 export const entityLabel = (entity: Entity) => entityLabels[entity] ?? humanize(entity);
 export function actionLabel(action: string) {
   if (action === "topup.gateway_paid") return "Online top-up paid";
+  const agentActions: Record<string,string> = {
+    "agent.invited": "Agent invited", "agent.invite_resent": "Agent invite resent", "agent.accepted": "Agent invitation accepted",
+    "agent.removed": "Agent removed", "agent.cap_changed": "Agent cap changed", "agent.markup_set": "Agent markup set",
+    "agent.booking_paid": "Agent booking marked paid", "agent.booking_payment_reversed": "Agent payment record reversed",
+  };
+  if (Object.hasOwn(agentActions,action)) return agentActions[action];
+  if (action === "owner.safety_deposit_setting") return "Safety deposit setting";
   if (action === "document.viewed") return "Document viewed";
   if (action === "audit.exported") return "Audit log exported";
   const [entity, change] = action.split(".");
@@ -22,11 +29,13 @@ const COLUMN_LABELS: Record<string, string> = {
   is_active: "Active", payment_qr_verified: "Payment QR verified", phone: "Phone number",
   contact_phone: "Phone number", license_path: "Driver’s license", id_path: "ID document",
   proof_path: "Payment proof", orcr_path: "Vehicle registration", payment_qr_path: "Payment QR",
+  max_markup_per_day: "Daily markup cap", markup_per_day: "Daily markup", agent_payment_status: "Agent payment",
+  safety_deposit_mode: "Safety deposit setting", safety_deposit_car: "Car default", safety_deposit_motorcycle: "Motorcycle default",
   car_id: "Vehicle ID", customer_id: "Customer ID", reference_no: "Transaction reference",
 };
 export const columnLabel = (key: string) => COLUMN_LABELS[key] ?? humanize(key);
 const money = new Set(["total_price", "amount", "deposit_amount", "commission_amount", "owner_earnings",
-  "commission_due", "gross_amount", "cancel_fee_amount", "refund_amount", "daily_rate", "overtime_per_hour", "price_php", "delivery_fee"]);
+  "commission_due", "gross_amount", "cancel_fee_amount", "refund_amount", "daily_rate", "overtime_per_hour", "price_php", "delivery_fee", "max_markup_per_day", "markup_per_day", "safety_deposit_car", "safety_deposit_motorcycle"]);
 const percentages = new Set(["commission_rate", "commission_override", "deposit_percent"]);
 const timeZone = "Asia/Manila";
 const exact = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone });
@@ -68,6 +77,7 @@ export function recordHref(row: AuditRow) {
   const id = row.entity_id && encodeURIComponent(row.entity_id);
   if (!id) return null;
   switch (row.entity_type) {
+    case "agent": return row.metadata.owner_id ? "/admin/owners/" + encodeURIComponent(row.metadata.owner_id) : undefined;
     case "customer_invite": return "/admin/customers?verification=invited";
     case "owner": case "owner_plan": return "/admin/owners/" + id;
     case "customer": return "/admin/customers#record-" + id;

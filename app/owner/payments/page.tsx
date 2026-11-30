@@ -49,7 +49,7 @@ export default async function OwnerPaymentsPage({ searchParams }: { searchParams
   return <>
     {tab === "review" ? <>
       <div className="mb-4 font-body md:hidden">
-        <div className="flex flex-wrap items-center gap-2"><h1 className="font-heading text-[28px] font-bold tracking-tight text-[#0F2342]">Deposits</h1>
+        <div className="flex flex-wrap items-center gap-2"><h1 className="font-heading text-[28px] font-bold tracking-tight text-[#0F2342]">Payments</h1>
           <span className="rounded-full bg-[#EAF4FF] px-2.5 py-1 text-xs font-semibold text-[#0A47B1]">{reviewCount} to review</span></div>
         <p className="mt-1 text-sm text-[#5B6F89]">Check each payment in your app, then confirm.</p>
       </div>

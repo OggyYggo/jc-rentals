@@ -1,5 +1,7 @@
 "use client";
 
+import { downPaymentNotificationCopy } from "@/lib/notifications/payment-copy";
+
 import Link from "next/link";
 import { Bell, CircleCheck, Clock3, Settings, ShieldCheck, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -80,8 +82,8 @@ export function MobileAlerts({ items, error, unread, unreadOnly, now, vapidPubli
               className={`flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left ${dashboardFocus}`}>
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${color}`}><Icon size={19} aria-hidden/></span>
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-semibold">{item.title}</span>
-                {item.body && <span className="block truncate text-[13px] text-[#5B6F89]">{item.body}</span>}
+                <span className="block break-words text-sm font-semibold">{downPaymentNotificationCopy(item.title)}</span>
+                {item.body && <span className="block truncate text-[13px] text-[#5B6F89]">{downPaymentNotificationCopy(item.body)}</span>}
                 <time dateTime={item.created_at} className="block text-[13px] text-[#5B6F89]">{time}</time>
               </span>
               {!item.read_at && <><span className="sr-only">Unread</span><span aria-hidden className="size-2 shrink-0 rounded-full bg-[#0A47B1]"/></>}

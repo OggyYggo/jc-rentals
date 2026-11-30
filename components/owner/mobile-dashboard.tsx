@@ -43,7 +43,7 @@ function SectionHeading({ label, action, href }: { label: string; action: string
 
 function Attention({ deposits, requests, refunds, reviews }: Pick<DashboardProps, "deposits" | "requests" | "refunds" | "reviews">) {
   const tasks: { label: string; copy: string; href: string; count: number; icon: LucideIcon }[] = [
-    { label: "Deposits to review", copy: "Check the payment proof", href: "/owner/payments", count: deposits, icon: Receipt },
+    { label: "Down payments to review", copy: "Check the payment proof", href: "/owner/payments", count: deposits, icon: Receipt },
     { label: "Booking requests", copy: "Respond to new requests", href: "/owner/bookings", count: requests ?? 0, icon: ClipboardList },
     { label: "Refunds to send", copy: "Send refunds to customers", href: "/owner/payments?tab=refunds", count: refunds, icon: Wallet },
     { label: "Reviews to reply", copy: "Reply to recent guests", href: "/owner/reviews", count: reviews, icon: Star },

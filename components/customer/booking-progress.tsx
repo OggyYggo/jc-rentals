@@ -16,7 +16,7 @@ export function BookingStatusChip({ status, mobile = false }: { status: string; 
   return <span className={`inline-flex rounded-full px-2.5 py-1 ${mobile ? "text-[13px]" : "text-xs"} font-semibold ${color}`}>{label}</span>;
 }
 
-const steps = ["Request", "Pay deposit", "Owner confirms", "Pickup"];
+const steps = ["Request", "Pay down payment", "Owner confirms", "Pickup"];
 
 export function BookingStepper({ status }: { status: string }) {
   const active = status === "awaiting_payment" ? 1 : ["payment_review", "pending"].includes(status) ? 2

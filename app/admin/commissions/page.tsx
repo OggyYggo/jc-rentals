@@ -18,7 +18,7 @@ export default async function AdminCommissionsPage({ searchParams }: Props) {
   const { supabase } = await getAdminContext();
   const [{ data: owners, error: ownerError }, { data: bookings, error: bookingError }, trend] = await Promise.all([
     supabase.from("owners").select("id, business_name").order("business_name"),
-    supabase.from("bookings").select("owner_id, total_price, cancel_fee_amount, commission_amount, owner_earnings, status").gte("created_at", `${start}T00:00:00+08:00`).lt("created_at", `${end}T00:00:00+08:00`).or(commissionBookingFilter),
+    supabase.from("bookings").select("owner_id, total_price, agent_markup_total, cancel_fee_amount, commission_amount, owner_earnings, status").gte("created_at", `${start}T00:00:00+08:00`).lt("created_at", `${end}T00:00:00+08:00`).or(commissionBookingFilter),
     Promise.all(months.map(async value => {
       const { data, error } = await supabase.from("bookings").select("commission_amount")
         .gte("created_at", `${value}-01T00:00:00+08:00`).lt("created_at", `${nextMonth(value)}T00:00:00+08:00`).or(commissionBookingFilter);

@@ -7,11 +7,11 @@ import { rentalDateConflict, type RentalDates } from "@/lib/cars/date-selection"
 import type { AvailabilityPeriod } from "@/lib/cars/availability";
 
 type Props = RentalDates & {
-  path: string; mode: string; pickup?: string; today: string;
+  path: string; mode: string; pickup?: string; agentRef?: string; today: string;
   through: string; periods: AvailabilityPeriod[] | null; rate?: number;
 };
 
-function useDateNavigation({ path, from, to, mode, pickup }: Props) {
+function useDateNavigation({ path, from, to, mode, pickup, agentRef }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const key = `booking-summary:${path}`;
@@ -23,7 +23,7 @@ function useDateNavigation({ path, from, to, mode, pickup }: Props) {
       sessionStorage.removeItem(key);
       document.getElementById("booking-summary")?.scrollIntoView({ block: "start" });
     } catch {}
-  }, [key, from, to, mode, pickup, pending]);
+  }, [key, from, to, mode, pickup, agentRef, pending]);
 
   function updateDates({ from, to }: RentalDates) {
     if (pending) return;
@@ -31,6 +31,7 @@ function useDateNavigation({ path, from, to, mode, pickup }: Props) {
     if (from && to) { params.set("from", from); params.set("to", to); }
     params.set("mode", mode);
     if (pickup) params.set("pickup", pickup);
+    if (agentRef) params.set("ref", agentRef);
     if (window.location.search === `?${params}`) {
       document.getElementById("booking-summary")?.scrollIntoView({ block: "start" });
       return;

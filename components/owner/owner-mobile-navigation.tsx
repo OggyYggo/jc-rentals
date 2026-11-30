@@ -17,11 +17,13 @@ const groups = [
     { href: "/owner/reviews", label: "Reviews", icon: Star },
     { href: "/owner/promote", label: "Promote", icon: Megaphone },
     { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
+    { href: "/owner/agents", label: "Agents", icon: UsersRound },
   ] },
   { label: "Money", links: [
     { href: "/owner/credits", label: "Credits", icon: WalletCards },
     { href: "/owner/earnings", label: "Earnings", icon: CircleDollarSign },
     { href: "/owner/payment-settings", label: "Payment settings", icon: WalletCards },
+    { href: "/owner/deposits", label: "Deposits", icon: BadgeDollarSign },
     { href: "/owner/plan", label: "Plans and pricing", icon: BadgeDollarSign },
   ] },
 ];
@@ -81,8 +83,8 @@ export function OwnerMobileNavigation({ pathname, businessName, email, bookingRe
           <span aria-hidden="true">Scan</span>
         </ScanPickupLink>
         <TabLink href="/owner/payments" label="Payments" icon={CircleDollarSign} active={matchesPath(pathname, "/owner/payments")}
-          count={pendingBookings} badgeLabel={pendingBookings === 1 ? "deposit to review" : "deposits to review"} />
-        <Dialog.Trigger className={`${tab} ${menuOpen ? activeStyle : "text-[#5B6F89]"}`}><Ellipsis size={22} aria-hidden="true" />More</Dialog.Trigger>
+          count={pendingBookings} badgeLabel={pendingBookings === 1 ? "down payment to review" : "down payments to review"} />
+        <Dialog.Trigger id="owner-more-trigger" className={`${tab} ${menuOpen ? activeStyle : "text-[#5B6F89]"}`}><Ellipsis size={22} aria-hidden="true" />More</Dialog.Trigger>
       </div>
     </nav>
     <Dialog.Portal>

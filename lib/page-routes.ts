@@ -1,6 +1,6 @@
 const tabRoots = new Set([
-  "/", "/cars", "/for-owners", "/account", "/account/bookings", "/owner", "/owner/bookings", "/owner/payments",
-  "/admin", "/admin/bookings", "/admin/payments", "/admin/owners", "/staff", "/staff/today", "/staff/scan", "/staff/account",
+  "/", "/cars", "/for-owners", "/account", "/account/bookings", "/owner", "/owner/bookings", "/owner/payments", "/owner/deposits",
+  "/agent", "/agent/vehicles", "/agent/earnings", "/admin", "/admin/bookings", "/admin/payments", "/admin/owners", "/staff", "/staff/today", "/staff/scan", "/staff/account",
 ]);
 
 const labels: Record<string, string> = {
@@ -14,13 +14,14 @@ const labels: Record<string, string> = {
   "/owner/cars": "Vehicles",
   "/owner/credits/top-up": "Top up",
   "/owner/staff": "Staff",
+  "/owner/agents": "Agents",
   "/receipt": "Receipt",
   "/p": "Pickup pass",
 };
 
 type Parent = { href: string; label: string };
 const rules: Array<[RegExp, string, string?]> = [
-  [/^\/account\/bookings\/[^/]+\/pay$/, "/account/bookings", "Pay deposit"],
+  [/^\/account\/bookings\/[^/]+\/pay$/, "/account/bookings", "Pay down payment"],
   [/^\/account\/bookings\/[^/]+\/pickup$/, "/account/bookings", "Pickup pass"],
   [/^\/account\/bookings\/[^/]+$/, "/account/bookings", "Booking details"],
   [/^\/receipt\/[^/]+$/, "/account/bookings", "Receipt"],
@@ -30,6 +31,8 @@ const rules: Array<[RegExp, string, string?]> = [
   [/^\/admin\/bookings\/[^/]+\/pickup$/, "/admin/bookings", "Pickup details"],
   [/^\/admin\/owners\/[^/]+$/, "/admin/owners", "Owner details"],
   [/^\/admin\/settings\/[^/]+$/, "/admin/settings"],
+  [/^\/owner\/agents\/[^/]+$/, "/owner/agents", "Agent details"],
+  [/^\/agent\/vehicles\/[^/]+$/, "/agent/vehicles", "Set your markup"],
   [/^\/owner\/staff\/[^/]+$/, "/owner/staff", "Staff details"],
   [/^\/staff\/accept$/, "/staff", "Staff invitation"],
 ];
@@ -52,7 +55,7 @@ export function pageRoute(pathname: string, query = new URLSearchParams()): { ti
 
   if (/^\/cars\/[^/]+$/.test(path) && query.get("step") === "pickup") {
     const filters = new URLSearchParams();
-    for (const key of ["from", "to", "mode", "pickup"]) {
+    for (const key of ["from", "to", "mode", "pickup", "ref"]) {
       const value = query.get(key);
       if (value) filters.set(key, value);
     }
@@ -71,7 +74,7 @@ export function pageRoute(pathname: string, query = new URLSearchParams()): { ti
     }
     if (filters.size) href += `?${filters}`;
   }
-  if (rule?.[2] === "Pay deposit" && query.get("step") === "proof") {
+  if (rule?.[2] === "Pay down payment" && query.get("step") === "proof") {
     const payQuery = new URLSearchParams(query);
     payQuery.delete("step");
     return { title: "Send proof", parent: { href: payQuery.size ? `${path}?${payQuery}` : path, label: "Pay" } };
