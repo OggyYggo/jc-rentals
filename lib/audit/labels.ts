@@ -19,6 +19,7 @@ export function actionLabel(action: string) {
   };
   if (Object.hasOwn(agentActions,action)) return agentActions[action];
   if (action === "owner.safety_deposit_setting") return "Safety deposit setting";
+  if (action === "application.approved_missing_documents") return "Approved with missing documents";
   if (action === "document.viewed") return "Document viewed";
   if (action === "audit.exported") return "Audit log exported";
   const [entity, change] = action.split(".");
@@ -31,6 +32,7 @@ const COLUMN_LABELS: Record<string, string> = {
   proof_path: "Payment proof", orcr_path: "Vehicle registration", payment_qr_path: "Payment QR",
   max_markup_per_day: "Daily markup cap", markup_per_day: "Daily markup", agent_payment_status: "Agent payment",
   safety_deposit_mode: "Safety deposit setting", safety_deposit_car: "Car default", safety_deposit_motorcycle: "Motorcycle default",
+  missing_documents: "Missing documents", checked_another_way: "Checked another way", owner_email: "Owner email",
   car_id: "Vehicle ID", customer_id: "Customer ID", reference_no: "Transaction reference",
 };
 export const columnLabel = (key: string) => COLUMN_LABELS[key] ?? humanize(key);

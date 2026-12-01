@@ -160,9 +160,9 @@ select pg_temp.expect_error($$select public.owner_remove_payment_option(pg_temp.
 reset role;
 select pg_temp.claim(null);
 insert into auth.users(id,email) values (pg_temp.person(6),'guest-option@example.invalid');
-insert into public.owner_applications(id,full_name,business_name,email,phone,car_make,car_model,payment_qr_path)
+insert into public.owner_applications(id,full_name,business_name,email,phone,car_make,car_model,payment_qr_path,license_path,id_path,orcr_path)
 values (pg_temp.booking_id(6),'Guest owner','Guest Rental','guest-option@example.invalid','09000000006',
-  'Fixture','Guest Car',pg_temp.booking_id(6)||'/payment_qr/qr.webp');
+  'Fixture','Guest Car',pg_temp.booking_id(6)||'/payment_qr/qr.webp','fixture/license.pdf','fixture/id.pdf','fixture/orcr.pdf');
 insert into storage.objects(bucket_id,name)
 values ('owner-applications',pg_temp.booking_id(6)||'/payment_qr/qr.webp');
 
@@ -170,6 +170,7 @@ set local role authenticated;
 select pg_temp.claim(4);
 select public.admin_complete_owner_application(pg_temp.booking_id(6),pg_temp.person(6));
 do $$ begin
+  assert not exists(select 1 from public.audit_log where entity_id = pg_temp.booking_id(6)::text and action = 'application.approved_missing_documents');
   assert exists(select 1 from public.owner_payment_options p join public.owners o on o.id=p.owner_id
     where o.profile_id=pg_temp.person(6) and p.is_preferred and not p.verified
       and p.qr_bucket='owner-applications' and o.payment_qr_path=p.qr_path);

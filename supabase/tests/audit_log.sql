@@ -153,14 +153,50 @@ insert into public.owner_applications(id,full_name,business_name,email,phone,car
  values ('d0000000-0000-4000-8000-000000000001','Audit Applicant','Audit Applicant Rentals','audit-applicant@example.invalid',
  '09112223333','Audit','Draft',900);
 set local role authenticated;
+select set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000004',true);
+select set_config('request.jwt.claims','{"sub":"a0000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+do $$
+begin
+  begin
+    perform public.admin_complete_owner_application('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000004', true);
+    assert false, 'A non-admin must not approve an application';
+  exception when raise_exception then
+    assert sqlerrm = 'Administrator access required.';
+  end;
+end;
+$$;
 select set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select public.admin_complete_owner_application('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000004');
+do $$
+declare missing text;
+begin
+  assert not has_function_privilege('authenticated', 'public.complete_owner_application_internal(uuid,uuid)', 'execute');
+  begin
+    perform public.admin_complete_owner_application('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000004');
+    assert false, 'Approval must require an acknowledgement when documents are missing';
+  exception when raise_exception then
+    get stacked diagnostics missing = pg_exception_detail;
+    assert sqlerrm = 'Documents are missing. Confirm that you checked this owner another way.';
+    assert missing = 'license,id,registration';
+  end;
+  assert exists(select 1 from public.owner_applications where id = 'd0000000-0000-4000-8000-000000000001' and status = 'pending');
+  assert not exists(select 1 from public.owners where profile_id = 'a0000000-0000-4000-8000-000000000004');
+end;
+$$;
+select public.admin_complete_owner_application('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000004', true);
 do $$
 begin
   assert exists(select 1 from public.audit_log where entity_id = 'd0000000-0000-4000-8000-000000000001'
     and actor_role = 'admin' and changes->'status'->>'to' = 'approved');
   assert exists(select 1 from public.audit_log where entity_type = 'car_rate' and actor_role = 'admin');
+  assert exists(select 1 from public.audit_log a join public.owners o on o.id::text = a.metadata->>'owner_id'
+    where a.action = 'application.approved_missing_documents'
+      and a.entity_id = 'd0000000-0000-4000-8000-000000000001'
+      and a.actor_id = 'a0000000-0000-4000-8000-000000000001'
+      and a.metadata->>'owner_email' = 'a***@example.invalid'
+      and a.changes->'missing_documents'->>'to' = 'Driver’s license, Valid ID, Vehicle registration (OR/CR)'
+      and a.changes->'checked_another_way'->>'to' = 'true'
+      and o.profile_id = 'a0000000-0000-4000-8000-000000000004');
 end;
 $$;
 

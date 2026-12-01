@@ -5,13 +5,17 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getAdminContext } from "@/lib/admin-context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { missingOwnerDocuments, missingOwnerDocumentsMessage, ownerDocumentFlags, ownerDocumentKinds } from "@/lib/owner-application-documents";
 
-export async function approveOwnerApplication(id: string) {
+export async function approveOwnerApplication(id: string, options?: { acknowledgeMissingDocuments?: boolean }) {
   const { supabase } = await getAdminContext();
   const admin = createAdminClient();
   if (!admin) return { error: "Supabase admin access is not configured." };
   const { data: application, error: loadError } = await admin.from("owner_applications").select("*").eq("id", id).eq("status", "pending").single();
   if (loadError || !application) return { error: "This application is no longer pending." };
+  const acknowledged = options?.acknowledgeMissingDocuments === true;
+  const missingDocuments = missingOwnerDocuments(ownerDocumentFlags(application));
+  if (missingDocuments.length && !acknowledged) return { error: missingOwnerDocumentsMessage, missingDocuments };
   const chosenCode = application.preferred_plan ?? "starter";
   const { data: chosenPlan } = await admin.from("plans").select("code,name").eq("code", chosenCode).maybeSingle();
   const chosenPlanName = chosenPlan?.name ?? "Starter";
@@ -51,7 +55,13 @@ export async function approveOwnerApplication(id: string) {
     userId = invited.user.id;
   }
 
-  const { error: approvalError } = await supabase.rpc("admin_complete_owner_application", { p_application_id: id, p_user_id: userId });
+  const { error: approvalError } = await supabase.rpc("admin_complete_owner_application", {
+    p_application_id: id, p_user_id: userId, p_acknowledge_missing_documents: acknowledged,
+  });
+  if (approvalError?.message === missingOwnerDocumentsMessage) {
+    const kinds = ownerDocumentKinds.filter(kind => approvalError.details?.split(",").includes(kind));
+    return { error: missingOwnerDocumentsMessage, missingDocuments: kinds };
+  }
   if (approvalError) return { error: "Could not complete the application approval. Check that it is still pending and try again." };
   revalidatePath("/admin/owner-applications");
   return { ok: true, existingAccount: Boolean(existing) };

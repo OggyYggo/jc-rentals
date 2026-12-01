@@ -1,6 +1,7 @@
 import { AdminHeading } from "@/components/admin/ui";
 import { OwnerApplications, type OwnerApplication } from "@/components/admin/owner-applications";
 import { getAdminContext } from "@/lib/admin-context";
+import { ownerDocumentFlags } from "@/lib/owner-application-documents";
 
 export const instant = false;
 
@@ -12,7 +13,8 @@ export default async function AdminOwnerApplicationsPage() {
   return <>
     <AdminHeading eyebrow="Marketplace" title="Vehicle listing applications" description="Review applications, request corrections, or approve an owner and create a hidden draft vehicle." />
     <OwnerApplications rows={(data ?? []).map(({ has_license, has_id, has_registration, car_photo_paths, ...row }) => ({
-      ...row, photoCount: car_photo_paths?.length ?? 0, documents: { license: Boolean(has_license), id: Boolean(has_id), registration: Boolean(has_registration) },
+      ...row, photoCount: car_photo_paths?.length ?? 0,
+      documents: ownerDocumentFlags({ license_path: has_license, id_path: has_id, orcr_path: has_registration }),
     })) as OwnerApplication[]} />
   </>;
 }
