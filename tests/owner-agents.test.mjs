@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentAcceptPath, agentEarnings, agentVehicleLink, validMarkup } from "../lib/agents/model.ts";
+import { agentAcceptPath, agentConfirmationReturnPath, agentEarnings, agentVehicleLink, validMarkup } from "../lib/agents/model.ts";
 import { bookingRevenue } from "../lib/booking-revenue.ts";
 import { downPaymentQuote } from "../lib/payment-format.ts";
 
@@ -14,6 +14,20 @@ test("agent links preserve rental mode and accept paths stay local", () => {
   assert.equal(agentAcceptPath(accept),accept);
   assert.equal(agentAcceptPath("https://example.test" + accept),null);
   assert.equal(agentAcceptPath(accept + "&next=/owner"),null);
+});
+
+test("signup confirmation recovers only a local agent invitation from the auth callback", () => {
+  const origin = "https://example.test";
+  const accept = "/agent/accept?token=" + "a".repeat(64);
+  const next = encodeURIComponent(accept);
+  const callback = `${origin}/auth/callback?next=${next}`;
+  const confirmation = new URL("/auth/confirm", origin);
+  confirmation.searchParams.set("redirect_to", callback);
+  assert.equal(agentConfirmationReturnPath(new URL(confirmation.href).searchParams.get("redirect_to"), origin), accept);
+  assert.equal(agentConfirmationReturnPath(`https://other.test/auth/callback?next=${next}`, origin), null);
+  assert.equal(agentConfirmationReturnPath(`${origin}/other?next=${next}`, origin), null);
+  assert.equal(agentConfirmationReturnPath(`${origin}/auth/callback?next=/account/welcome`, origin), null);
+  assert.equal(agentConfirmationReturnPath(null, origin), null);
 });
 
 test("markup allows zero and cents and rejects values beyond the effective cap", () => {

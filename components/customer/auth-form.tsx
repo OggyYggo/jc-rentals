@@ -55,7 +55,9 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
         });
         if (authError) throw authError;
         if (!data.session) {
-          setMessage("Open the confirmation link in your email to finish setting up your account.");
+          setMessage(invitedAccount
+            ? "Confirm your email, then return to your original invitation to finish accepting it."
+            : "Open the confirmation link in your email to finish setting up your account.");
           setShowResendConfirmation(true);
           return;
         }
@@ -89,6 +91,14 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
         setShowResendConfirmation(true);
       } else if (authCode === "weak_password") {
         setError("Choose a different password that meets all the requirements.");
+      } else if (isSignup && invitedAccount && (authCode === "email_exists" || authCode === "user_already_exists")) {
+        setError("An account already uses this email. Sign in below to accept the invitation.");
+      } else if (authCode === "captcha_failed") {
+        setError("The security check failed. Complete it again and retry.");
+      } else if (isSignup && authCode === "over_email_send_rate_limit") {
+        setError("Too many confirmation emails were requested. Wait a few minutes and try again.");
+      } else if (isSignup && (authCode === "signup_disabled" || authCode === "email_address_not_authorized" || authCode === "unexpected_failure")) {
+        setError("Account creation is currently unavailable. Contact support if the problem continues.");
       } else {
         setError(isSignup ? "We could not create your account. Check your details and try again." : "We could not sign you in. Check your email and password and try again.");
       }
@@ -192,7 +202,7 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
         {!isSignup && <button type="button" onClick={() => { setShowForgotPassword((value) => !value); setError(""); setMessage(""); }} className="text-xs font-semibold text-[#2457d6] hover:underline">{showForgotPassword ? "Cancel password reset" : "Forgot password?"}</button>}
         {configured && captchaEnabled && <TurnstileBox ref={turnstile} id="email-auth-turnstile" onTokenChange={setCaptchaToken} disabled={busy} />}
         {showForgotPassword && <button type="button" onClick={sendPasswordReset} disabled={!configured || busy || captchaPending} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#dbe4fb] bg-[#f7f9ff] text-xs font-semibold text-[#4568bd] disabled:opacity-50">{busy && <LoaderCircle size={14} className="animate-spin"/>}Email me a reset link</button>}
-        <button type="submit" disabled={!configured || busy || captchaPending || (isSignup && (failures.length > 0 || !passwordsMatch))} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2457d6] text-sm font-semibold text-white transition hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-50">{busy && <LoaderCircle className="animate-spin" size={16}/>} {isSignup ? invitedAccount ? "Accept and continue" : "Create account" : invitedAccount ? "Sign in to accept" : "Sign in"}</button>
+        <button type="submit" disabled={!configured || busy || captchaPending || (isSignup && (failures.length > 0 || !passwordsMatch))} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2457d6] text-sm font-semibold text-white transition hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-50">{busy && <LoaderCircle className="animate-spin" size={16}/>} {isSignup ? "Create account" : invitedAccount ? "Sign in to accept" : "Sign in"}</button>
       </form>
       {showResendConfirmation && <button type="button" onClick={resendConfirmation} disabled={!configured || busy || captchaPending || !email.trim()} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#dbe4fb] bg-[#f7f9ff] text-xs font-semibold text-[#4568bd] hover:bg-[#edf2ff] disabled:cursor-not-allowed disabled:opacity-50">{busy && <LoaderCircle size={14} className="animate-spin"/>}Resend confirmation email</button>}
       {isSignup && <p className="mt-4 text-center text-xs text-[#51657F]">Review our <Link href="/terms" className="underline">Terms of Service</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link> before creating an account.</p>}

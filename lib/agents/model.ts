@@ -23,6 +23,13 @@ export function agentAcceptPath(value: string | null | undefined) {
   return value && /^\/agent\/accept\?token=[a-f0-9]{64}$/.test(value) ? value : null;
 }
 
+export function agentConfirmationReturnPath(redirectTo: string | null, origin: string) {
+  if (!redirectTo) return null;
+  const callback = URL.parse(redirectTo);
+  if (callback?.origin !== origin || callback.pathname !== "/auth/callback") return null;
+  return agentAcceptPath(callback.searchParams.get("next"));
+}
+
 export function agentVehicleLink(car: Pick<AgentVehicle,"car_id"|"mode">, agentId: string) {
   const params = new URLSearchParams({ ref: agentId, mode: car.mode === "with_driver" ? "driver" : "self" });
   return `/cars/${car.car_id}?${params}`;
