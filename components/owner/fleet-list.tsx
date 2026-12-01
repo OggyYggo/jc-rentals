@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Image from "next/image";
 import { Bike, CarFront, Eye, EyeOff, Pencil } from "lucide-react";
 import { RatingBadge } from "@/components/reviews/ReviewContent";
@@ -71,6 +72,7 @@ function VehicleActions({ car, busy, onEdit, onToggle }: Omit<ListingProps, "car
   const name = `${car.brand} ${car.model}`;
   const buttonClass = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2457d6] disabled:opacity-50 lg:min-h-9";
   return <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+    <Link href={`/owner/cars/${car.id}/listing`} prefetch={false} aria-label={`View public listing for ${name}`} className={`${buttonClass} text-[#0A47B1] hover:bg-[#edf4ff]`}>View public listing</Link>
     <button type="button" onClick={() => onEdit(car)} disabled={busy} aria-label={`Edit ${name}`} className={`${buttonClass} border border-[#dce5f1] bg-white text-[#254875] hover:bg-[#edf4ff]`}>
       <Pencil size={14} aria-hidden="true" />Edit
     </button>

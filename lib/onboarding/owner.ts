@@ -1,10 +1,10 @@
 import "server-only";
 
 import { getOwnerContext } from "@/lib/owner-context";
-import { ownerPaymentOptions } from "@/lib/payments/qr";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { CreditState } from "@/components/owner/credit-state";
-import { hasStartingCredits, qrChecklistState, vehicleChecklistState } from "./checklist";
+import { hasStartingCredits, qrChecklistState, vehicleSetupIssues } from "./checklist";
+
+import { ownerListingIssue, type OwnerListingStatus } from "./listing";
 
 type Context = Awaited<ReturnType<typeof getOwnerContext>>;
 type History = {
@@ -34,35 +34,37 @@ export async function readOwnerOnboarding(context: Context) {
     .select("archived_at,payment_qr_path,payment_qr_verified,onboarding_dismissed_at,onboarding_tour_seen_at,guide_confirm_deposit_seen_at")
     .eq("id", owner.id).maybeSingle<History>();
   if (error) console.warn("Could not read owner onboarding history.");
-  if (history?.archived_at || history?.onboarding_dismissed_at) return null;
+  const showChecklist = !history?.archived_at && !history?.onboarding_dismissed_at;
 
-  const [options, cars, credit, minimum, readiness, claims, reviewHours] = await Promise.all([
-    ownerPaymentOptions(supabase, owner.id).returns<{ qr_path: string; verified: boolean; rejection_reason: string | null }[]>(),
-    supabase.from("cars").select("is_active,car_photos(id),car_rates(daily_rate)").eq("owner_id", owner.id),
-    owner.fee_mode === "invoice" ? null : supabase.rpc("owner_credit_state", { p_owner_id: owner.id }).maybeSingle<CreditState>(),
-    readMinimum(context),
-    supabase.rpc("owner_can_accept", { p_owner_id: owner.id }),
+  const [options, cars, readiness, claims, reviewHours] = await Promise.all([
+    supabase.from("owner_payment_options").select("is_active,qr_path,verified,rejection_reason").eq("owner_id", owner.id),
+    supabase.from("cars").select("id,is_active,car_photos(id),car_rates(daily_rate)").eq("owner_id", owner.id),
+    supabase.rpc("owner_listing_status").maybeSingle<OwnerListingStatus>(),
     supabase.auth.getClaims(),
     history && !history.onboarding_tour_seen_at ? readReviewHours() : null,
   ]);
   if (options.error) console.warn("Could not read onboarding payment options.");
   if (cars.error) console.warn("Could not read onboarding vehicles.");
-  if (credit?.error) console.warn("Could not read onboarding credit balance.");
   if (readiness.error) console.warn("Could not read onboarding listing readiness.");
-  const vehicles = cars.error ? null : vehicleChecklistState(cars.data ?? []);
+  const minimum = readiness.data?.minimum ?? null;
+  const available = readiness.data?.available ?? null;
+  const listingIssue = ownerListingIssue(readiness.data);
+  const vehicleIssues = cars.error ? [{ kind: "unknown" } as const] : vehicleSetupIssues(cars.data ?? []);
 
   return {
     ownerId: owner.id,
     sessionId: typeof claims.data?.claims.session_id === "string" ? claims.data.claims.session_id : null,
     currentOwner: owner.is_active,
     qr: options.error ? null : qrChecklistState(options.data ?? [], history),
-    vehicle: vehicles?.added ?? null,
-    vehicleReady: vehicles?.ready ?? null,
-    credits: hasStartingCredits(owner.fee_mode === "invoice", credit?.data ? Number(credit.data.available) : null, minimum),
+    vehicle: cars.error ? null : Boolean(cars.data?.length),
+    listingIssue,
+    vehicleIssues,
+    showChecklist,
+    credits: hasStartingCredits(owner.fee_mode === "invoice", available, minimum),
     guide: history ? Boolean(history.guide_confirm_deposit_seen_at) : null,
-    canList: !readiness.error && readiness.data === true && vehicles?.ready === true,
+    canList: !listingIssue && !vehicleIssues.length,
     completionEnabled: Boolean(history),
-    tour: Boolean(history && !history.onboarding_tour_seen_at),
+    tour: Boolean(showChecklist && history && !history.onboarding_tour_seen_at),
     invoice: owner.fee_mode === "invoice",
     minimum,
     reviewHours,

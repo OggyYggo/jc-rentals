@@ -7,6 +7,7 @@ import { markOwnerOnboarding } from "@/lib/onboarding/actions";
 import { onboardingCopy } from "@/lib/onboarding/content";
 import type { readOwnerOnboarding } from "@/lib/onboarding/owner";
 import { readStorage, writeStorage } from "@/lib/onboarding/storage";
+import { ListingStatus } from "./listing-status";
 import { OwnerTour } from "./owner-tour";
 import { idleSubscribe, LanguageToggle, primary, secondary, surface, useOnboardingLanguage, useUnobstructedPage } from "./shared";
 
@@ -69,6 +70,7 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
     } else if (sessionKey) writeStorage(sessionKey, "1", true);
   }
 
+  const issues = [...(data.listingIssue ? [data.listingIssue] : []), ...data.vehicleIssues.filter(issue => issue.kind !== "unknown" || !data.listingIssue)];
   const states = [data.currentOwner, data.qr === null ? null : data.qr === "done", data.vehicle, data.credits, guideRead || data.guide];
   const count = states.filter(Boolean).length;
   const current = states.findIndex((state, index) => state === false && !(index === 1 && data.qr === "review"));
@@ -76,7 +78,8 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
 
   return <>
     <span ref={dashboardFocus} tabIndex={-1} className="sr-only">{copy.title}</span>
-    {!hidden && !sessionHidden && !dismissedHere && <section aria-labelledby={title} lang={language} className={`${surface} mb-4`}>
+    <ListingStatus issues={issues} />
+    {data.showChecklist && !hidden && !sessionHidden && !dismissedHere && <section aria-labelledby={title} lang={language} className={`${surface} mb-4`}>
       {complete ? <div className="flex flex-wrap items-center gap-3">
         <CircleCheck size={36} className="shrink-0 text-[#12703A]" aria-hidden />
         <h2 id={title} className="min-w-0 flex-1 font-heading text-lg font-bold">{copy.ready}</h2>
@@ -114,10 +117,6 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
             </li>;
           })}
         </ol>
-        {data.vehicle && data.vehicleReady === false ? <div className="mt-3 rounded-lg bg-[#FFF2D6] p-3 text-[#8A5A00]">
-          <p>{copy.vehicleIncomplete}</p>
-          <Link href="/owner/cars" className={secondary}>{copy.vehicles}</Link>
-        </div> : count === 5 && !data.canList && <p className="mt-3 rounded-lg bg-[#FFF2D6] p-3 text-[#8A5A00]">{copy.unavailable}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <LanguageToggle language={language} />
           <button type="button" className={secondary} onClick={() => dismiss(false)}>{copy.hide}</button>

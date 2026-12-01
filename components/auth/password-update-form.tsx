@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { toastSuccess } from "@/lib/alerts/toast";
 import { createClient } from "@/lib/supabase/client";
 
 import { PasswordField } from "./password-field";
@@ -12,7 +13,7 @@ import { LanguageToggle, useOnboardingLanguage } from "@/components/onboarding/s
 import { AuthHelp, AuthSpinner, SlowAuthStatus, authAlert, authButton, authCard, authLink, authTitle } from "./shared";
 import { useConnectionStatus } from "@/lib/connection/provider";
 
-export function PasswordUpdateForm({ mode, embedded }: { mode: "owner" | "reset"; embedded?: boolean }) {
+export function PasswordUpdateForm({ mode, embedded, hasPassword }: { mode: "owner" | "owner-profile" | "reset"; embedded?: boolean; hasPassword?: boolean }) {
   const router = useRouter();
   const language = useOnboardingLanguage();
   const copy = authCopy[language];
@@ -20,6 +21,9 @@ export function PasswordUpdateForm({ mode, embedded }: { mode: "owner" | "reset"
   const [identity, setIdentity] = useState<PasswordIdentity>();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const title = mode === "owner-profile"
+    ? hasPassword === false ? copy.makePassword : language === "ceb" ? "Usba ang password" : "Change password"
+    : mode === "owner" ? copy.makePassword : copy.newPassword;
   const failures = validatePassword(password, identity);
   const [error, setError] = useState<keyof typeof copy.rules | "linkExpired" | "mismatch" | "saveFailed" | "example">();
   const [saved, setSaved] = useState(false);
@@ -65,6 +69,8 @@ export function PasswordUpdateForm({ mode, embedded }: { mode: "owner" | "reset"
     if (mode === "owner") {
       router.replace("/owner");
       router.refresh();
+    } else if (mode === "owner-profile") {
+      void toastSuccess(language === "en" ? "Password changed" : copy.saved);
     } else {
       window.setTimeout(() => router.replace("/login?password=updated"), 900);
     }
@@ -72,15 +78,15 @@ export function PasswordUpdateForm({ mode, embedded }: { mode: "owner" | "reset"
 
   return <form onSubmit={submit} className={embedded ? "space-y-4" : authCard} lang={language} aria-busy={busy}>
     {!embedded && <LanguageToggle language={language} roomy />}
-    <h1 className={authTitle}>{mode === "owner" ? copy.makePassword : copy.newPassword}</h1>
+    <h1 className={authTitle}>{title}</h1>
     {offline && <p role="status" className={authAlert}>{copy.offline}</p>}
     {busy && <SlowAuthStatus language={language} />}
     {error && <p role="alert" className={authAlert}>{error === "length" ? `${copy.rules.length} ${copy.example}`
       : error === "linkExpired" || error === "mismatch" || error === "saveFailed" || error === "example" ? copy[error] : copy.rules[error]}</p>}
-    {saved && <p role="status" className="rounded-lg bg-[#E3F7EA] p-3 text-[#12703A]">{copy.saved}</p>}
+    {saved && <p role="status" className="rounded-lg bg-[#E3F7EA] p-3 text-[#12703A]">{mode === "owner-profile" && language === "en" ? "Password changed" : copy.saved}</p>}
     <PasswordField label={copy.newPassword} value={password} onChange={setPassword} failures={failures} identity={identity} onSuggestion={setConfirm} disabled={!identity || busy || saved} />
     <PasswordField label={copy.confirm} value={confirm} onChange={setConfirm} mismatch={Boolean(confirm) && password !== confirm} disabled={!identity || busy || saved} />
     <button className={authButton} disabled={!identity || offline || busy || saved}>{busy && <AuthSpinner />}{offline ? copy.needsInternet : busy ? copy.busy : copy.update}</button>
-    {!embedded && <><Link href="/login?method=code" className={authLink}>{copy.codeInstead}</Link><AuthHelp language={language} /></>}
+    {!embedded && <><Link href={mode === "owner-profile" ? "/login?method=code&next=/owner/profile/password" : "/login?method=code"} className={authLink}>{mode === "owner-profile" && language === "en" ? "Forgot it? Email me a code instead" : copy.codeInstead}</Link><AuthHelp language={language} /></>}
   </form>;
 }

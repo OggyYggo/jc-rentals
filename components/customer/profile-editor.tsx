@@ -174,12 +174,12 @@ export function ProfileEditor({ section, userId, fullName, phone, hasLicense, ha
       </ol>
       <form ref={formRef} onSubmit={saveProfile} aria-busy={savingDocuments} className="space-y-3">
         {verification === "rejected" && verificationNote && <p className="whitespace-pre-wrap break-words rounded-xl border border-red-100 bg-[#FDE8E8] p-3 text-sm text-[#A12A2A]">{verificationNote}</p>}
-        <MobileDocumentCard key={`license-${licenseKey}`} label="Driver’s license" status={license}
+        <MobileDocumentCard id="license" key={`license-${licenseKey}`} label="Driver’s license" status={license}
           note="Include both sides in one clear image or PDF." preview={licensePreview}
           file={licenseFile} onChange={setLicenseFile} busy={savingDocuments} />
-        <MobileDocumentCard key={`id-${idKey}`} label="Valid ID" status={id}
+        <MobileDocumentCard id="valid-id" key={`id-${idKey}`} label="Valid ID" status={id}
           note="Usually checked within 24 hours." file={idFile} onChange={setIdFile} busy={savingDocuments} />
-        <MobileDocumentCard key={`selfie-${selfieKey}`} label="Selfie with ID" status={selfie}
+        <MobileDocumentCard id="selfie" key={`selfie-${selfieKey}`} label="Selfie with ID" status={selfie}
           note={selfieUnavailable ? "Selfie upload is temporarily unavailable." : "Hold your ID next to your face. Make sure both are readable."}
           file={selfieFile} onChange={setSelfieFile} selfie disabled={selfieUnavailable} busy={savingDocuments} />
         <div className="rounded-2xl border border-[#D6E6F7] bg-white px-3 pb-3">{licenseClasses}</div>

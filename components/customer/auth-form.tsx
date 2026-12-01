@@ -79,7 +79,10 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-      if (profile?.role === "owner") return window.location.replace(pickup ?? "/owner");
+      if (profile?.role === "owner") {
+        const profilePath = next === "/owner/profile" || next === "/owner/profile/password" ? next : null;
+        return window.location.replace(pickup ?? profilePath ?? "/owner");
+      }
       if (profile?.role === "admin") return window.location.replace(pickup ?? "/admin");
       if (destination === defaultCustomerDestination) {
         const { data: memberships } = await supabase.rpc("agent_memberships");

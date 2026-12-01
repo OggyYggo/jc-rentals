@@ -91,12 +91,15 @@ export function OwnerMobileNavigation({ pathname, businessName, email, bookingRe
       <Dialog.Backdrop className="fixed inset-0 z-50 bg-[#0F2342]/45 lg:hidden" />
       <Dialog.Popup className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[100dvh] w-full max-w-lg flex-col overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] font-body shadow-xl outline-none lg:hidden">
         <div className="mb-3 flex min-w-0 items-center gap-3 border-b border-[#E3EEF9] pb-3">
-          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF4FF] font-heading font-bold text-[#0A47B1]">{ownerInitials(businessName)}</span>
-          <div className="min-w-0 flex-1">
-            <Dialog.Title className="sr-only">Owner menu</Dialog.Title>
-            <p className="break-words font-heading text-base font-bold text-[#0F2342]">{businessName}</p>
-            <p className="break-all text-[13px] text-[#5B6F89]">{email}</p>
-          </div>
+          <Dialog.Title className="sr-only">Owner menu</Dialog.Title>
+          <Link href="/owner/profile" onNavigate={() => setOpen(false)} className={`${menuItem} min-w-0 bg-[#F3F9FF]`}>
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF4FF] font-heading font-bold text-[#0A47B1]">{ownerInitials(businessName)}</span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-heading text-base font-bold text-[#0F2342]">{businessName}</p>
+              <p className="break-all text-[13px] text-[#5B6F89]">{email}</p>
+              <p className="mt-1 text-[13px] font-semibold text-[#0A47B1]">View profile</p>
+            </div>
+          </Link>
           <Dialog.Close aria-label="Close owner menu" className={`grid size-11 shrink-0 place-items-center rounded-xl text-[#5B6F89] ${focus}`}><X size={22} aria-hidden="true" /></Dialog.Close>
         </div>
         <nav aria-label="More owner tools" className="space-y-3">

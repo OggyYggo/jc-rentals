@@ -75,17 +75,18 @@ function PhotoPreview({ file }: { file: File }) {
   return <img ref={image} alt="" className="size-full rounded object-cover" />;
 }
 
-export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, usage, hiddenByPlan = 0, needsTopUp }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; usage: {used:number;limit:number}|null; hiddenByPlan?:number; needsTopUp: boolean }) {
+export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, initialCarId, usage, hiddenByPlan = 0, needsTopUp }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; initialCarId?: string; usage: {used:number;limit:number}|null; hiddenByPlan?:number; needsTopUp: boolean }) {
   const router = useRouter();
   const offline = useConnectionStatus() === "offline";
   const formRef = useRef<HTMLFormElement>(null);
   const [pausedPhoto, setPausedPhoto] = useState(false);
   const [uncertainPhoto, setUncertainPhoto] = useState(false);
-  const [editing, setEditing] = useState<OwnerCar | null>(null);
-  const [isOpen, setIsOpen] = useState(initialOpen);
-  const [form, setForm] = useState<CarForm>(blankForm);
+  const initialCar = cars.find(car => car.id === initialCarId);
+  const [editing, setEditing] = useState<OwnerCar | null>(initialCar ?? null);
+  const [isOpen, setIsOpen] = useState(initialOpen || Boolean(initialCar));
+  const [form, setForm] = useState<CarForm>(() => initialCar ? formFromCar(initialCar) : blankForm);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [savedPhotos, setSavedPhotos] = useState<OwnerCar["car_photos"]>([]);
+  const [savedPhotos, setSavedPhotos] = useState<OwnerCar["car_photos"]>(() => [...(initialCar?.car_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order));
   const [draftCarId, setDraftCarId] = useState<string>();
   const [photoNotice, setPhotoNotice] = useState("");
   const carPhotoId = editing?.id ?? draftCarId;
@@ -114,8 +115,12 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
       editorTrigger.current = null;
       return;
     }
-    editor.current?.focus({ preventScroll: true });
-    editor.current?.scrollIntoView({ block: "start" });
+    const hash = window.location.hash;
+    const section = !editorTrigger.current && (hash === "#vehicle-rates" || hash === "#vehicle-photos")
+      ? document.getElementById(hash.slice(1)) : null;
+    const target = section ?? editor.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
   }, [editingId, isOpen]);
 
   function openEditor(car: OwnerCar | null) {
@@ -335,7 +340,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         {form.vehicle_type === "motorcycle" && <><Field label="Engine size (cc)"><input type="number" min="50" max="2000" value={form.engine_cc} onChange={(event)=>update("engine_cc",event.target.value)} className={inputClass}/></Field><Field label="Helmets included"><select value={form.helmets_included} onChange={(event)=>update("helmets_included",event.target.value)} className={inputClass}><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></Field></>}
       </div>
       <Field label="Description"><textarea value={form.description} onChange={(event) => update("description", event.target.value)} rows={2} placeholder="A few details customers should know..." className="w-full resize-y rounded-lg border border-[#dfe5ec] px-3 py-2 text-xs outline-none focus:border-[#94a9e9]"/></Field>
-      <div><h3 className="mb-2 text-xs font-semibold text-[#45556c]">Rental modes and pricing</h3><div className="grid gap-3 lg:grid-cols-2">
+      <div id="vehicle-rates" tabIndex={-1} className="scroll-mt-24"><h3 className="mb-2 text-xs font-semibold text-[#45556c]">Rental modes and pricing</h3><div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-xl border border-[#e5eaf1] p-3.5"><Toggle checked={form.self_drive} onChange={(value) => update("self_drive", value)} label="Self drive"/><div className={`mt-3 grid grid-cols-2 gap-3 ${form.self_drive ? "" : "opacity-50"}`}><Field label="Daily rate (₱)"><input type="number" min="0" disabled={!form.self_drive} value={form.self_rate} onChange={(event) => update("self_rate", event.target.value)} className={inputClass}/></Field><Field label="Fuel policy"><input disabled={!form.self_drive} value={form.fuel_policy} onChange={(event) => update("fuel_policy", event.target.value)} placeholder="Full-to-full" className={inputClass}/></Field><Field label="Mileage limit"><input disabled={!form.self_drive} value={form.mileage_limit} onChange={(event) => update("mileage_limit", event.target.value)} placeholder="e.g. 200 km/day" className={inputClass}/></Field><Field label="Minimum driver age"><input type="number" min="18" disabled={!form.self_drive} value={form.minimum_age} onChange={(event) => update("minimum_age", event.target.value)} className={inputClass}/></Field><p className="flex items-center gap-2 text-[10px] text-[#69788e]"><input type="checkbox" checked disabled className="accent-[#2457d6]"/>Valid license required</p></div>
           {form.self_drive && <VehicleSafetyDeposit
             amount={form.deposit} choice={form.deposit_choice} defaultAmount={ownerDefaultSafetyDeposit(safetyDeposits, form.vehicle_type)}
@@ -343,7 +348,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         </div>
         <div className={`rounded-xl border border-[#e5eaf1] p-3.5 ${form.vehicle_type === "motorcycle" ? "hidden" : ""}`}><Toggle checked={form.with_driver} onChange={(value) => update("with_driver", value)} label="With driver"/><div className={`mt-3 grid grid-cols-2 gap-2 ${form.with_driver ? "" : "opacity-50"}`}><Field label="Daily rate (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.driver_rate} onChange={(event) => update("driver_rate", event.target.value)} className={inputClass}/></Field><Field label="Hours included"><input type="number" min="1" disabled={!form.with_driver} value={form.included_hours} onChange={(event) => update("included_hours", event.target.value)} className={inputClass}/></Field><Field label="Overtime / hr (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.overtime} onChange={(event) => update("overtime", event.target.value)} className={inputClass}/></Field><Field label="Coverage area"><input disabled={!form.with_driver} value={form.coverage_area} onChange={(event) => update("coverage_area", event.target.value)} placeholder="e.g. Bohol Island" className={inputClass}/></Field>{[["fuel_included", "Fuel included"], ["driver_meals_included", "Driver meals included"], ["accommodation_included", "Accommodation included"]].map(([key, label]) => <label key={key} className="flex items-center gap-2 text-[10px] text-[#69788e]"><input type="checkbox" disabled={!form.with_driver} checked={form[key as "fuel_included" | "driver_meals_included" | "accommodation_included"]} onChange={(event) => update(key as "fuel_included" | "driver_meals_included" | "accommodation_included", event.target.checked)} className="accent-[#2457d6]"/>{label}</label>)}</div><p className="mt-2 text-[9px] text-[#8995a6]">No driver license is needed for this rental mode.</p></div>
       </div></div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"><Field label="Vehicle photos">
+      <div id="vehicle-photos" tabIndex={-1} className="grid scroll-mt-24 gap-4 sm:grid-cols-[1fr_auto] sm:items-end"><Field label="Vehicle photos">
         <p className="mb-2 text-xs font-semibold">Photos: {savedPhotos.length + photos.length} of {MAX_CAR_PHOTOS} used</p>
         {savedPhotos.length > MAX_CAR_PHOTOS && <p className="mb-2 text-xs text-amber-800">This vehicle already has more than 3 photos. Remove some to add new ones.</p>}
         <label className={`flex min-h-12 items-center gap-3 rounded-xl border border-dashed border-[#cbd7e8] bg-[#f8faff] px-4 text-xs text-[#526178] ${remaining && !busy ? "cursor-pointer hover:border-[#91a9dc]" : "opacity-60"}`}>

@@ -78,9 +78,9 @@ type DocumentInfo = {
 };
 
 export function profileDocuments({ hasLicense, hasId, verification, selfieStatus, selfieUnavailable }: DocumentInfo) {
-  const bookingDocuments = [documentStatus(hasLicense, verification), documentStatus(hasId, verification)];
-  const selfie = selfieUnavailable ? "Unavailable" : documentStatus(Boolean(selfieStatus), selfieStatus);
-  const documents = [...bookingDocuments, selfie];
+  const bookingDocuments = [documentStatus(hasLicense, verification), documentStatus(hasId, verification)] as const;
+  const selfie = selfieUnavailable ? "Unavailable" as const : documentStatus(Boolean(selfieStatus), selfieStatus);
+  const documents = [...bookingDocuments, selfie] as const;
   const approved = documents.filter(status => status === "Approved").length;
   const missing = documents.filter(status => status === "Needed").length;
   const bookingVerified = bookingDocuments.every(status => status === "Approved");

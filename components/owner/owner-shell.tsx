@@ -10,7 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays, CalendarRange, CarFront, ChevronDown, CircleDollarSign, Megaphone, WalletCards, BadgeDollarSign,
-  LayoutDashboard, Search, CircleHelp,
+  LayoutDashboard, Search, CircleHelp, UserRound,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notifications/bell";
@@ -31,6 +31,7 @@ const navItems = [
   { href: "/owner/deposits", label: "Deposits", icon: BadgeDollarSign },
   { href: "/owner/calendar", label: "Calendar", icon: CalendarRange },
   { href: "/owner/earnings", label: "Earnings", icon: CircleDollarSign },
+  { href: "/owner/profile", label: "View profile", icon: UserRound },
   { href: "/owner/help", label: onboardingCopy.en.sidebarHelp, icon: CircleHelp },
   { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
   { href: "/owner/agents", label: "Agents", icon: UsersRound },

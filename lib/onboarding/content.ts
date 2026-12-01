@@ -1,3 +1,4 @@
+import type { ListingIssue } from "./listing";
 import { paymentPeso } from "@/lib/payment-format";
 
 export type Language = "en" | "ceb";
@@ -124,8 +125,6 @@ export const onboardingCopy = {
     count: (n: number) => `${n} of 5 done`, hide: "Hide for now", ready: "You’re ready for bookings",
     vehicles: "View my vehicles", dismiss: "Dismiss", start: "Start", open: "Open", loading: "Loading setup checklist",
     review: "Sent for review. We’ll notify you.", done: "Done",
-    unavailable: "Your vehicles aren’t visible for bookings yet. Check your vehicle visibility and payment status.",
-    vehicleIncomplete: "Vehicle added. To get it ready for bookings, publish it and make sure it has at least 3 photos and a daily rate.",
     rows: ["Get approved as a partner", "Add your payment QR", "Add your first vehicle", "Top up starting credits", "Learn to confirm a down payment"],
     help: "Help and guides", sidebarHelp: "Help", helpIntro: "Short guides for owners.", replay: "Replay the quick tour",
     minute: (n: number) => `${n} min`, important: "Important", language: "Language",
@@ -157,8 +156,6 @@ export const onboardingCopy = {
     count: (n: number) => `${n} sa 5 ang nahuman`, hide: "Itago sa karon", ready: "Andam na ka sa pagdawat og booking",
     vehicles: "Tan-awa akong mga sakyanan", dismiss: "Isira", start: "Sugdi", open: "Ablihi", loading: "Nagkarga ang checklist",
     review: "Gisumite na para susihon. Pahibaw-on ka namo.", done: "Nahuman",
-    unavailable: "Dili pa makita sa mga customer ang imong mga sakyanan. Susiha ang ilang visibility ug ang status sa bayad.",
-    vehicleIncomplete: "Nadugang na ang sakyanan. Aron mapa-book kini, i-publish ug siguroha nga adunay labing menos 3 ka litrato ug presyo kada adlaw.",
     rows: ["Maaprobahan isip partner", "Idugang ang imong QR sa bayad", "Idugang ang unang sakyanan", "Pag-top up sa unang credits", "Pagkat-on sa pagkumpirma sa down payment"],
     help: "Tabang ug mga giya", sidebarHelp: "Tabang", helpIntro: "Mubong giya para sa mga tag-iya.", replay: "Balika ang mubo nga tour",
     minute: (n: number) => `${n} min`, important: "Importante", language: "Pinulongan",
@@ -186,3 +183,25 @@ export const onboardingCopy = {
     gotIt: "Sige", disable: "Ayaw ipakita ang mga tip",
   },
 };
+
+export function listingIssueCopy(issue: ListingIssue, language: Language) {
+  const ceb = language === "ceb";
+  const peso = (amount: number) => new Intl.NumberFormat("en-PH", {
+    style: "currency", currency: "PHP", maximumFractionDigits: 2, minimumFractionDigits: 0,
+  }).format(amount);
+  switch (issue.kind) {
+    case "inactive": return { text: ceb ? "Gi-off ang imong account. Kontaka kami." : "Your account is switched off. Contact us.", href: "/contact", action: ceb ? "Kontaka kami" : "Contact us" };
+    case "qr": return { text: ceb ? "Wala pa ma-verify ang imong payment QR." : "Your payment QR is not verified yet.", href: "/owner/payment-settings", action: ceb ? "Setting sa bayad" : "Payment settings" };
+    case "credits": return {
+      text: ceb ? `Aduna kay ${peso(issue.available)} nga credits. Kinahanglan og ${peso(issue.minimum)} aron makita sa mga customer.`
+        : `Your credits are ${peso(issue.available)}. You need ${peso(issue.minimum)} to appear to customers.`,
+      href: "/owner/credits/top-up", action: ceb ? "Dugang credits" : "Top up credits",
+    };
+    case "invoice": return { text: ceb ? "Aduna kay overdue nga invoice." : "You have an overdue commission invoice.", href: "/owner/credits", action: ceb ? "Tan-awa ang invoice" : "View invoices" };
+    case "publish": return { text: ceb ? "I-publish ang imong sakyanan." : "Publish your vehicle", href: `/owner/cars?edit=${issue.vehicleId}`, action: ceb ? "Usba ang sakyanan" : "Edit vehicle" };
+    case "photos": return { text: ceb ? `${issue.count} sa 3 ka litrato ang nadugang` : `${issue.count} of 3 photos added`, href: `/owner/cars?edit=${issue.vehicleId}#vehicle-photos`, action: ceb ? "Dugang litrato" : "Add photos" };
+    case "rate": return { text: ceb ? "Pagbutang og presyo kada adlaw" : "Add a daily rate", href: `/owner/cars?edit=${issue.vehicleId}#vehicle-rates`, action: ceb ? "Usba ang presyo" : "Edit rates" };
+    case "addVehicle": return { text: ceb ? "Idugang ang imong unang sakyanan." : "Add your first vehicle", href: "/owner/cars?new=1", action: ceb ? "Dugang sakyanan" : "Add vehicle" };
+    case "unknown": return { text: ceb ? "Dili namo masusi ang listing karon." : "We couldn’t check your listing status.", href: "/owner/help", action: ceb ? "Pangayo og tabang" : "Get help" };
+  }
+}

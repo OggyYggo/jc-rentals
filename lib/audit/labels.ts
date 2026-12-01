@@ -18,6 +18,7 @@ export function actionLabel(action: string) {
     "agent.booking_paid": "Agent booking marked paid", "agent.booking_payment_reversed": "Agent payment record reversed",
   };
   if (Object.hasOwn(agentActions,action)) return agentActions[action];
+  if (action === "owner.contact_updated") return "Owner updated contact details";
   if (action === "owner.safety_deposit_setting") return "Safety deposit setting";
   if (action === "application.approved_missing_documents") return "Approved with missing documents";
   if (action === "document.viewed") return "Document viewed";
@@ -28,7 +29,7 @@ export function actionLabel(action: string) {
 
 const COLUMN_LABELS: Record<string, string> = {
   is_active: "Active", payment_qr_verified: "Payment QR verified", phone: "Phone number",
-  contact_phone: "Phone number", license_path: "Driver’s license", id_path: "ID document",
+  full_name: "Name", contact_phone: "Phone number", license_path: "Driver’s license", id_path: "ID document",
   proof_path: "Payment proof", orcr_path: "Vehicle registration", payment_qr_path: "Payment QR",
   max_markup_per_day: "Daily markup cap", markup_per_day: "Daily markup", agent_payment_status: "Agent payment",
   safety_deposit_mode: "Safety deposit setting", safety_deposit_car: "Car default", safety_deposit_motorcycle: "Motorcycle default",

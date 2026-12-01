@@ -7,12 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { documentStatusStyle } from "./document-status";
 
-export function MobileDocumentCard({ label, status, file, onChange, note, preview, selfie, disabled, busy }: {
-  label: string; status: keyof typeof documentStatusStyle; file: File | null; onChange: (file: File | null) => void;
+export function MobileDocumentCard({ id, label, status, file, onChange, note, preview, selfie, disabled, busy }: {
+  id?: string; label: string; status: keyof typeof documentStatusStyle; file: File | null; onChange: (file: File | null) => void;
   note?: string; preview?: string; selfie?: boolean; disabled?: boolean; busy: boolean;
 }) {
   const inputId = useId();
-  return <Card className={`gap-2 rounded-2xl border border-[#D6E6F7] bg-white p-4 ring-0 ${selfie && status === "Needed" ? "border-dashed" : ""}`}>
+  return <Card id={id} className={`scroll-mt-24 gap-2 rounded-2xl border border-[#D6E6F7] bg-white p-4 ring-0 ${selfie && status === "Needed" ? "border-dashed" : ""}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-[#0F2342]">
         <FileCheck2 size={17} aria-hidden="true" className="text-[#0A3D91]" />{label}
