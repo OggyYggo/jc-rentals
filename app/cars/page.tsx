@@ -2,7 +2,7 @@ import { publicMetadata } from "@/lib/site/public-metadata";
 import { CarGrid } from "@/components/motion/CarGrid";
 import Link from "next/link";
 import { connection } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicServerClient } from "@/lib/supabase/server";
 import { CarTile } from "@/components/customer/car-tile";
 import { CarFilterRow } from "@/components/cars/CarFilterRow";
 import { CarFilterTabs } from "@/components/cars/CarFilterTabs";
@@ -44,7 +44,7 @@ export default async function CarsPage({ searchParams }: Props) {
   let loadError = false;
 
   try {
-    const db = await createClient();
+    const db = createPublicServerClient();
     let inventory = db.from("cars")
       .select("id,owner_id,brand,model,year,seats,transmission,car_type,vehicle_type,engine_cc,helmets_included,rating_avg,rating_count,allows_self_drive,allows_with_driver,car_photos(path,thumb_path,sort_order),car_rates(mode,daily_rate)")
       .eq("is_active", true);
