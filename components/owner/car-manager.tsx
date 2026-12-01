@@ -75,7 +75,7 @@ function PhotoPreview({ file }: { file: File }) {
   return <img ref={image} alt="" className="size-full rounded object-cover" />;
 }
 
-export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, usage, hiddenByPlan = 0, creditShortfall }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; usage: {used:number;limit:number}|null; hiddenByPlan?:number; creditShortfall: {available:number;minimum:number}|null }) {
+export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, usage, hiddenByPlan = 0, needsTopUp }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; usage: {used:number;limit:number}|null; hiddenByPlan?:number; needsTopUp: boolean }) {
   const router = useRouter();
   const offline = useConnectionStatus() === "offline";
   const formRef = useRef<HTMLFormElement>(null);
@@ -99,7 +99,6 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
   const [busy, setBusy] = useState(false);
   const [photoBusyId, setPhotoBusyId] = useState<string>();
   const query = search.trim().toLocaleLowerCase();
-  const needsTopUp = Boolean(creditShortfall);
   const filtered = cars.filter(car =>
     `${car.brand} ${car.model} ${car.plate_number ?? ""}`.toLocaleLowerCase().includes(query)
     && (vehicleFilter === "all" || car.vehicle_type === vehicleFilter)
@@ -306,10 +305,6 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         {hiddenByPlan > 0 && <p className="text-xs font-medium text-amber-900 lg:mt-1">{hiddenByPlan} hidden by plan</p>}
       </div>
     </section>
-    {creditShortfall && blockedByCredits && <section aria-label="Listing credits" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      <p>Vehicles marked <strong>Needs top-up</strong> are hidden from customers. You have {paymentPeso(creditShortfall.available)} available and need at least {paymentPeso(creditShortfall.minimum)}.</p>
-      <a href="/owner/credits/top-up" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold underline underline-offset-2 focus-visible:outline-2">Top up credits</a>
-    </section>}
 
     <div className={`rounded-xl border border-[#dce5f1] bg-white p-3 ${isOpen ? "hidden lg:block" : ""}`}>
       <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">

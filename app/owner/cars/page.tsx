@@ -34,7 +34,7 @@ export default async function OwnerCarsPage({ searchParams }: PageProps<"/owner/
 
   const currentUsage = Array.isArray(usage) ? usage[0] : null;
   const available = credits?.data?.available != null ? Number(credits.data.available) : NaN;
-  const creditShortfall = !credits?.error && minimum !== null && Number.isFinite(minimum)
-    && Number.isFinite(available) && available < minimum ? { available, minimum } : null;
-  return <><PageHeading title="My cars" description="Manage your cars, motorcycles, rental rates, and listing visibility."/><CarManager cars={cars as unknown as OwnerCar[]} ownerId={owner.id} safetyDeposits={safetyDeposits} initialOpen={params.new === "1"} usage={currentUsage ? { used: Number(currentUsage.used), limit: Number(currentUsage.max_cars) } : null} hiddenByPlan={hiddenCarsCount ?? 0} creditShortfall={creditShortfall}/></>;
+  const needsTopUp = !credits?.error && minimum !== null && Number.isFinite(minimum)
+    && Number.isFinite(available) && available < minimum;
+  return <><PageHeading title="My cars" description="Manage your cars, motorcycles, rental rates, and listing visibility."/><CarManager cars={cars as unknown as OwnerCar[]} ownerId={owner.id} safetyDeposits={safetyDeposits} initialOpen={params.new === "1"} usage={currentUsage ? { used: Number(currentUsage.used), limit: Number(currentUsage.max_cars) } : null} hiddenByPlan={hiddenCarsCount ?? 0} needsTopUp={needsTopUp}/></>;
 }
