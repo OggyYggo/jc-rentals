@@ -3,6 +3,7 @@ import { getOwnerContext } from "@/lib/owner-context";
 import { agentBookings } from "@/lib/agents/context";
 import { agentFields, agentRefPattern, type Agent } from "@/lib/agents/model";
 import { AgentSettings, PayAgentControl } from "@/components/agents/owner-controls";
+import { InviteStatusRefresh } from "@/components/agents/invite-status-refresh";
 import { AgentBack, AgentBookingCard, EarningsStats } from "@/components/agents/shared";
 import { staffCard, StaffChip } from "@/components/staff/shared";
 
@@ -20,6 +21,7 @@ export default async function AgentDetail({ params }: { params: Promise<{ id: st
   if (!agent) notFound();
   const owed = rows.filter(row => row.status === "owed");
   return <section className="mx-auto max-w-3xl space-y-4 font-body text-sm text-[#0F2342]">
+    {agent.status === "invited" && <InviteStatusRefresh />}
     <AgentBack href="/owner/agents">Agents</AgentBack>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0"><h1 className="break-words font-heading text-2xl font-bold">{agent.name}</h1><p className="break-all text-[#5B6F89]">{agent.email}</p></div>

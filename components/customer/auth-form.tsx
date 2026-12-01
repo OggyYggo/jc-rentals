@@ -112,12 +112,14 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
         setError("Too many account creation attempts. Wait a few minutes and try again.");
       } else if (isSignup && authCode === "email_address_not_authorized") {
         setError("The confirmation email could not be sent to this address. Contact support for help creating your account.");
-      } else if (isSignup && isAuthApiError(authError) && authError.message === "Error sending confirmation email") {
+      } else if (isSignup && (isAuthApiError(authError) || isAuthRetryableFetchError(authError)) && authError.message === "Error sending confirmation email") {
         setError("We couldn’t send the confirmation email. Try again later or contact support.");
       } else if (isSignup && (authCode === "signup_disabled" || authCode === "email_provider_disabled" || authCode === "unexpected_failure" || (isAuthApiError(authError) && (authError.status ?? 0) >= 500))) {
         setError("Account creation is currently unavailable. Contact support if the problem continues.");
       } else if (isSignup && isAuthRetryableFetchError(authError)) {
-        setError("The sign-up service could not be reached. Try again in a moment.");
+        setError(authError.status === 0
+          ? "The sign-up service could not be reached. Try again in a moment."
+          : "The sign-up service returned an error. Try again in a moment.");
       } else {
         setError(isSignup ? "Account creation failed. If the problem continues, contact support." : "We could not sign you in. Check your email and password and try again.");
       }

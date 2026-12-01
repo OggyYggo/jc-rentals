@@ -78,8 +78,9 @@ export async function markAgentPaid(id: string, bookings: string[]) {
 export async function acceptAgent(token: string) {
   if (!inviteTokenPattern.test(token)) return { error: agentError("AGENT_INVITE_INVALID") };
   const db = await createClient();
-  const { error } = await db.rpc("agent_accept_invite", { p_token: token });
-  if (error) return { error: agentError(error.message) };
+  const { data: id, error } = await db.rpc("agent_accept_invite", { p_token: token });
+  if (error || typeof id !== "string") return { error: agentError(error?.message) };
+  refreshOwner(id);
   redirect("/agent");
 }
 
