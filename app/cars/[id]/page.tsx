@@ -27,7 +27,7 @@ import { rentalDays } from "@/lib/cars/date-selection";
 import { readAvailability } from "@/lib/cars/read-availability";
 import { CarPhotoCarousel } from "@/components/customer/car-photo-carousel";
 import { PublicFooter } from "@/components/public-footer";
-import { getPublicPromoCar, lowestDailyRate } from "@/lib/promo/data";
+import { getPublicPromoCar, lowestDailyRate, normalizePromoAgentRef, publicPromoDailyRate } from "@/lib/promo/data";
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   await connection();
@@ -36,13 +36,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!car) return { title: "Vehicle rental in Bohol", robots: { index: false, follow: false } };
   const name = [car.brand, car.model, car.year].filter(Boolean).join(" ");
   const title = `${name} for rent in Bohol`;
-  const hidePrice = ref !== undefined;
-  const price = hidePrice ? undefined : lowestDailyRate(car, car.rates);
+  const agentRef = normalizePromoAgentRef(firstParam(ref));
+  const price = await publicPromoDailyRate(car, agentRef);
   const description = `Rent a ${name} in Bohol${price === undefined ? "" : ` from ₱${price.toLocaleString("en-PH")} per day`}. See vehicle details and check availability for your trip with Kuyog Bohol.`;
   return publicMetadata(`/cars/${id}`, title, description, {
+    sharePath: agentRef ? `/cars/${id}?ref=${agentRef}` : undefined,
     image: {
       ...defaultShareImage,
-      url: `/cars/${id}/opengraph-image?v=2${hidePrice ? "&price=hidden" : ""}`,
+      url: `/cars/${id}/opengraph-image?v=3${agentRef ? `&ref=${agentRef}` : ""}`,
       alt: title,
     },
   });

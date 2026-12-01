@@ -11,6 +11,7 @@ export function publicMetadata(path: string, title: string, description: string,
   absolute?: boolean;
   shareTitle?: string;
   shareDescription?: string;
+  sharePath?: string;
   image?: typeof defaultShareImage;
 } = {}): Metadata {
   const social = {
@@ -27,7 +28,7 @@ export function publicMetadata(path: string, title: string, description: string,
       type: "website",
       siteName: "Kuyog Bohol",
       locale: "en_PH",
-      url: path,
+      url: options.sharePath ?? path,
       ...social,
     },
     twitter: { card: "summary_large_image", ...social },

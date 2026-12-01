@@ -41,6 +41,7 @@ export function ShareAgentVehicle({ vehicle, agentId, amount, open, onOpenChange
     <AgentDialogPanel>
       <Dialog.Title className="font-heading text-xl font-bold">Share vehicle</Dialog.Title>
       <Dialog.Description className="my-3 text-sm text-[#5B6F89]">Send this link so the customer sees your price.</Dialog.Description>
+      <p className="my-3 text-sm text-[#5B6F89]">If you change your markup, refresh the preview in <a href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noreferrer" className="font-semibold text-[#0A47B1] underline">Facebook&apos;s Sharing Debugger</a>.</p>
       <p className="break-all rounded-xl bg-[#F3F9FF] p-3 text-sm">{text}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => void copy()} className={`${staffPrimary} gap-2`}><Copy size={16} aria-hidden />Copy</button>

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { createClient, createPublicServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/shared";
 import { carPhotoUrl } from "@/lib/car-photo";
+import { agentRefPattern } from "@/lib/agents/model";
 
 export async function canAccessPromoKit() {
   const supabase = await createClient();
@@ -45,6 +46,26 @@ export function lowestDailyRate(
     .map(({ daily_rate }) => Number(daily_rate))
     .filter(price => Number.isFinite(price) && price > 0);
   return prices.length ? Math.min(...prices) : undefined;
+}
+
+export function normalizePromoAgentRef(value: string | null | undefined) {
+  return value && agentRefPattern.test(value) ? value.toLowerCase() : undefined;
+}
+
+export async function publicPromoDailyRate(car: NonNullable<Awaited<ReturnType<typeof getPublicPromoCar>>>, ref?: string) {
+  const base = lowestDailyRate(car, car.rates);
+  if (!ref || base === undefined) return base;
+
+  const modes = (["self_drive", "with_driver"] as const)
+    .filter(mode => mode === "self_drive" ? car.allows_self_drive : car.allows_with_driver);
+  const db = createPublicServerClient();
+  const quotes = await Promise.all(modes.map(mode => db.rpc("agent_listing_quote", {
+    p_ref: ref, p_car: car.id, p_mode: mode,
+  }).select("daily_rate").maybeSingle()));
+  // Missing rows mean the referral does not apply. A lookup error leaves the price unknown.
+  if (quotes.some(({ error }) => error)) return undefined;
+  const rates = quotes.flatMap(({ data }, index) => data ? [{ mode: modes[index], daily_rate: data.daily_rate }] : []);
+  return lowestDailyRate(car, rates) ?? base;
 }
 
 export async function loadCarForPromo(carId: string) {
