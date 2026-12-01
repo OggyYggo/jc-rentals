@@ -4,9 +4,12 @@ export type ChecklistVehicle = {
   car_rates: { daily_rate: number | string | null }[];
 };
 
-export function hasSetupVehicle(cars: ChecklistVehicle[], activeOnly = false) {
-  return cars.some(car => (!activeOnly || car.is_active) && car.car_photos.length >= 3
-    && car.car_rates.some(rate => Number(rate.daily_rate) > 0));
+export function vehicleChecklistState(cars: ChecklistVehicle[]) {
+  return {
+    added: cars.length > 0,
+    ready: cars.some(car => car.is_active && car.car_photos.length >= 3
+      && car.car_rates.some(rate => Number(rate.daily_rate) > 0)),
+  };
 }
 
 export function hasStartingCredits(invoice: boolean, available: number | null, minimum: number | null) {

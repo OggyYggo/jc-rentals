@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasSetupVehicle, hasStartingCredits, qrChecklistState } from "../lib/onboarding/checklist.ts";
+import { vehicleChecklistState, hasStartingCredits, qrChecklistState } from "../lib/onboarding/checklist.ts";
 import { readStorage, writeStorage } from "../lib/onboarding/storage.ts";
 
 test("uses active verified payment options and supports legacy QR records", () => {
@@ -13,14 +13,14 @@ test("uses active verified payment options and supports legacy QR records", () =
   assert.equal(qrChecklistState([], null), null);
 });
 
-test("completing vehicle setup requires three photos and a rate, with listing visibility checked separately", () => {
+test("a saved vehicle completes the add step and listing readiness still requires visibility, photos and a rate", () => {
   const car = { is_active: true, car_photos: [1, 2], car_rates: [{ daily_rate: 1000 }] };
-  assert.equal(hasSetupVehicle([car]), false);
+  assert.deepEqual(vehicleChecklistState([]), { added: false, ready: false });
+  assert.deepEqual(vehicleChecklistState([car]), { added: true, ready: false });
   car.car_photos.push(3);
-  assert.equal(hasSetupVehicle([car]), true);
-  assert.equal(hasSetupVehicle([{ ...car, car_rates: [] }]), false);
-  assert.equal(hasSetupVehicle([{ ...car, is_active: false }]), true);
-  assert.equal(hasSetupVehicle([{ ...car, is_active: false }], true), false);
+  assert.deepEqual(vehicleChecklistState([car]), { added: true, ready: true });
+  assert.deepEqual(vehicleChecklistState([{ ...car, car_rates: [] }]), { added: true, ready: false });
+  assert.deepEqual(vehicleChecklistState([{ ...car, is_active: false }]), { added: true, ready: false });
 });
 
 test("starting credits track the configured minimum and invoice owners skip top-up", () => {

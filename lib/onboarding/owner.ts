@@ -4,7 +4,7 @@ import { getOwnerContext } from "@/lib/owner-context";
 import { ownerPaymentOptions } from "@/lib/payments/qr";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CreditState } from "@/components/owner/credit-state";
-import { hasSetupVehicle, hasStartingCredits, qrChecklistState } from "./checklist";
+import { hasStartingCredits, qrChecklistState, vehicleChecklistState } from "./checklist";
 
 type Context = Awaited<ReturnType<typeof getOwnerContext>>;
 type History = {
@@ -49,16 +49,18 @@ export async function readOwnerOnboarding(context: Context) {
   if (cars.error) console.warn("Could not read onboarding vehicles.");
   if (credit?.error) console.warn("Could not read onboarding credit balance.");
   if (readiness.error) console.warn("Could not read onboarding listing readiness.");
+  const vehicles = cars.error ? null : vehicleChecklistState(cars.data ?? []);
 
   return {
     ownerId: owner.id,
     sessionId: typeof claims.data?.claims.session_id === "string" ? claims.data.claims.session_id : null,
     currentOwner: owner.is_active,
     qr: options.error ? null : qrChecklistState(options.data ?? [], history),
-    vehicle: cars.error ? null : hasSetupVehicle(cars.data ?? []),
+    vehicle: vehicles?.added ?? null,
+    vehicleReady: vehicles?.ready ?? null,
     credits: hasStartingCredits(owner.fee_mode === "invoice", credit?.data ? Number(credit.data.available) : null, minimum),
     guide: history ? Boolean(history.guide_confirm_deposit_seen_at) : null,
-    canList: !readiness.error && readiness.data === true && hasSetupVehicle(cars.data ?? [], true),
+    canList: !readiness.error && readiness.data === true && vehicles?.ready === true,
     completionEnabled: Boolean(history),
     tour: Boolean(history && !history.onboarding_tour_seen_at),
     invoice: owner.fee_mode === "invoice",

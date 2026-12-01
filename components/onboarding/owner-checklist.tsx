@@ -114,7 +114,10 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
             </li>;
           })}
         </ol>
-        {count === 5 && !data.canList && <p className="mt-3 rounded-lg bg-[#FFF2D6] p-3 text-[#8A5A00]">{copy.unavailable}</p>}
+        {data.vehicle && data.vehicleReady === false ? <div className="mt-3 rounded-lg bg-[#FFF2D6] p-3 text-[#8A5A00]">
+          <p>{copy.vehicleIncomplete}</p>
+          <Link href="/owner/cars" className={secondary}>{copy.vehicles}</Link>
+        </div> : count === 5 && !data.canList && <p className="mt-3 rounded-lg bg-[#FFF2D6] p-3 text-[#8A5A00]">{copy.unavailable}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <LanguageToggle language={language} />
           <button type="button" className={secondary} onClick={() => dismiss(false)}>{copy.hide}</button>
