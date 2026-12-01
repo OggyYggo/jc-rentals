@@ -72,7 +72,7 @@ export function Header({ connectionBanner }: { connectionBanner?: ReactNode }) {
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0B63CE] text-[11px] font-semibold text-white">{userInitial}</span>
               <span className="min-w-0"><span className="block text-[9px] font-medium uppercase tracking-wide text-[#6D82A3]">Signed in</span><span className="block truncate text-[11px] font-semibold text-[#183B70]">{userName}</span></span>
             </span>
-            <Link href="/account/bookings" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0B63CE] px-3.5 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0A3D91]"><CircleUserRound size={15} /> My account</Link>
+            <Link href="/account" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0B63CE] px-3.5 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0A3D91]"><CircleUserRound size={15} /> My account</Link>
           </> : <>
             <Link href="/account/bookings" className="hidden text-sm font-medium text-[#0F2342] transition-colors hover:text-[#0B63CE] lg:block">My bookings</Link>
             <Link href="/login" className="text-sm font-medium text-[#0F2342] transition-colors hover:text-[#0B63CE]">Log in</Link>
