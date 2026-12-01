@@ -8,10 +8,6 @@ const FONTS = [
   { file: "Inter-Bold.ttf", name: "Inter", weight: 700 },
 ] as const;
 
-function assetPath(...parts: string[]) {
-  return join(process.cwd(), ...parts);
-}
-
 async function readArrayBuffer(path: string) {
   const bytes = new Uint8Array(await readFile(path));
   return bytes.buffer as ArrayBuffer;
@@ -19,10 +15,10 @@ async function readArrayBuffer(path: string) {
 
 async function loadPromoImageAssets() {
   const [logo, ...fonts] = await Promise.all([
-    readFile(assetPath("img", "Logo.png")),
+    readFile(join(process.cwd(), "img", "Logo.png")),
     ...FONTS.map(async (font) => ({
       name: font.name,
-      data: await readArrayBuffer(assetPath("assets", "fonts", font.file)),
+      data: await readArrayBuffer(join(process.cwd(), "assets", "fonts", font.file)),
       weight: font.weight,
       style: "normal" as const,
     })),

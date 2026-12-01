@@ -1,4 +1,5 @@
 import { publicMetadata } from "@/lib/site/public-metadata";
+import { ownerShareImage } from "@/lib/site/owner-share";
 import { ApplyHeader } from "@/components/apply/ApplyHeader";
 import { ApplyForm } from "@/components/apply/ApplyForm";
 import { ApplySidebar } from "@/components/apply/ApplySidebar";
@@ -7,7 +8,10 @@ import { ApplyPlanProvider } from "@/components/apply/ApplyPlanContext";
 import { getPublicPlans } from "@/lib/plans/queries";
 
 export const metadata = publicMetadata("/apply", "Apply to List Your Car",
-  "Apply to list your vehicle for rent in Bohol. Tell us about yourself and your vehicle, and we’ll email you after reviewing your application.");
+  "Apply to list your vehicle for rent in Bohol. Tell us about yourself and your vehicle, and we’ll email you after reviewing your application.", {
+    shareTitle: "Apply to list your vehicle in Bohol",
+    image: ownerShareImage("/apply"),
+  });
 export const instant = false;
 export default async function ApplyPage({ searchParams }: PageProps<"/apply">) {
   const [{ plans, unavailable }, params] = await Promise.all([getPublicPlans(), searchParams]);

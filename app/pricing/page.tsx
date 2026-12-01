@@ -1,4 +1,5 @@
 import { publicMetadata } from "@/lib/site/public-metadata";
+import { ownerShareImage } from "@/lib/site/owner-share";
 import Link from "next/link";
 import { Check, ArrowRight } from "lucide-react";
 import { breakEvenBookings, ownerEarningsExample, peso } from "@/lib/plans/breakEven";
@@ -6,7 +7,7 @@ import { getPublicPlans } from "@/lib/plans/queries";
 
 export const instant = false;
 export const metadata = publicMetadata("/pricing", "Pricing for vehicle owners",
-  "List your vehicle for free with Kuyog Bohol, compare plans for Bohol rental owners and see what you pay when you get a booking.");
+  "List your vehicle for free with Kuyog Bohol, compare plans for Bohol rental owners and see what you pay when you get a booking.", { image: ownerShareImage("/pricing") });
 
 const supportLabel: Record<string, string> = { email: "Email support", priority: "Priority email support", priority_onboarding: "Priority support and onboarding help", custom: "Custom support" };
 const money = (value: number) => value === 0 ? "Free" : `${peso(value)} / month`;

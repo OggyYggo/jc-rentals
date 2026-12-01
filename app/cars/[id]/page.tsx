@@ -1,6 +1,6 @@
 import { paymentProviders, type PaymentProvider } from "@/lib/payments/providers";
 import { JsonLd } from "@/components/seo/json-ld";
-import { publicMetadata } from "@/lib/site/public-metadata";
+import { defaultShareImage, publicMetadata } from "@/lib/site/public-metadata";
 import { SITE_URL } from "@/lib/site-url";
 import { agentRefPattern } from "@/lib/agents/model";
 import { downPaymentQuote, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
@@ -27,29 +27,25 @@ import { rentalDays } from "@/lib/cars/date-selection";
 import { readAvailability } from "@/lib/cars/read-availability";
 import { CarPhotoCarousel } from "@/components/customer/car-photo-carousel";
 import { PublicFooter } from "@/components/public-footer";
-import { getPublicPromoCar } from "@/lib/promo/data";
+import { getPublicPromoCar, lowestDailyRate } from "@/lib/promo/data";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   await connection();
-  const { id } = await params;
+  const [{ id }, { ref }] = await Promise.all([params, searchParams]);
   const car = await getPublicPromoCar(id);
   if (!car) return { title: "Vehicle rental in Bohol", robots: { index: false, follow: false } };
   const name = [car.brand, car.model, car.year].filter(Boolean).join(" ");
   const title = `${name} for rent in Bohol`;
-  const price = lowestDailyRate(car, car.rates);
+  const hidePrice = ref !== undefined;
+  const price = hidePrice ? undefined : lowestDailyRate(car, car.rates);
   const description = `Rent a ${name} in Bohol${price === undefined ? "" : ` from ₱${price.toLocaleString("en-PH")} per day`}. See vehicle details and check availability for your trip with Kuyog Bohol.`;
-  return publicMetadata(`/cars/${id}`, title, description, { car: true });
-}
-
-function lowestDailyRate(
-  car: { allows_self_drive: boolean; allows_with_driver: boolean },
-  rates: { mode: string; daily_rate: number }[],
-) {
-  const prices = rates
-    .filter(({ mode }) => (mode === "self_drive" && car.allows_self_drive) || (mode === "with_driver" && car.allows_with_driver))
-    .map(({ daily_rate }) => Number(daily_rate))
-    .filter(price => Number.isFinite(price) && price > 0);
-  return prices.length ? Math.min(...prices) : undefined;
+  return publicMetadata(`/cars/${id}`, title, description, {
+    image: {
+      ...defaultShareImage,
+      url: `/cars/${id}/opengraph-image?v=2${hidePrice ? "&price=hidden" : ""}`,
+      alt: title,
+    },
+  });
 }
 
 export const instant = false;

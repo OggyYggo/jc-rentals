@@ -7,7 +7,7 @@ import { Copy, Download, ExternalLink, Share2 } from "lucide-react";
 type Caption = { label: string; text: string };
 type PromoAsset = { name: string; size: string; previewUrl: string; downloadUrl: string; output: "PNG" | "PDF" };
 
-export function PromoSharePanel({ assets, carName, link, businessName, captions }: { assets: PromoAsset[]; carName: string; link: string; businessName: string; captions: Caption[] }) {
+export function PromoSharePanel({ assets, carName, link, businessName, captions, showSharingDebugger = false }: { assets: PromoAsset[]; carName: string; link: string; businessName: string; captions: Caption[]; showSharingDebugger?: boolean }) {
   const [selectedAsset, setSelectedAsset] = useState(0);
   const activeAsset = assets[selectedAsset] ?? assets[0];
   const caption = captions[1]?.text ?? captions[0]?.text ?? `${carName} for rent in Bohol. Book online: ${link}`;
@@ -41,6 +41,7 @@ export function PromoSharePanel({ assets, carName, link, businessName, captions 
   return <div className="space-y-5">
     <section className="rounded-xl border border-[#e7ecf3] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#33445b]">Your booking link</h2><p className="mt-1 break-all text-xs text-[#65738a]">{link}</p></div><button onClick={() => copy(link, "Link")} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-[#dfe5ec] px-3 text-[11px] font-semibold text-[#4567be]"><Copy size={14}/>Copy link</button></div>
+      {showSharingDebugger && <p className="mt-2 text-xs text-[#65738a]">If the preview on Facebook looks old, refresh it with <a href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noreferrer" className="font-semibold text-[#315987] underline">Facebook&apos;s Sharing Debugger</a>.</p>}
       <div className="mt-4 flex flex-wrap gap-2">{socials.map((social) => <a key={social.name} href={social.href} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f5f7fb] px-3 text-[11px] font-semibold text-[#43536a] hover:bg-[#edf2ff]">{social.name}<ExternalLink size={12}/></a>)}<button onClick={share} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#edf2ff] px-3 text-[11px] font-semibold text-[#4567be]"><Share2 size={13}/>More</button></div>
     </section>
 

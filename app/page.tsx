@@ -21,7 +21,11 @@ import { FindCarLink } from "@/components/home/FindCarLink";
 import { FeaturedCarsGrid } from "@/components/home/FeaturedCarsGrid";
 
 export const metadata = publicMetadata("/", "Kuyog Bohol: Car and Motorcycle Rental in Bohol, Self-Drive and With Driver",
-  "Rent a car or motorcycle in Bohol from local owners. Choose self-drive or a car with a driver. Book online in minutes.", { absolute: true });
+  "Rent a car or motorcycle in Bohol from local owners. Choose self-drive or a car with a driver. Book online in minutes.", {
+    absolute: true,
+    shareTitle: "Kuyog Bohol: Rent a car or motorcycle in Bohol",
+    shareDescription: "Book cars and motorcycles from local owners in Bohol. Self-drive or with a driver. Pay a down payment online.",
+  });
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://kuyogbohol.com").replace(/\/$/, "");
 const organizationJsonLd = {
   "@context": "https://schema.org",

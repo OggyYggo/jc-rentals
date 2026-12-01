@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { SITE_URL } from "@/lib/site-url";
-import { publicMetadata } from "@/lib/site/public-metadata";
 import { Inter, Work_Sans } from "next/font/google";
 import "./globals.css";
 import { ConnectionProvider, OfflineBanner } from "@/lib/connection/provider";
@@ -23,15 +22,13 @@ const workSans = Work_Sans({
 export const viewport: Viewport = { viewportFit: "cover" };
 
 export const metadata: Metadata = {
-  ...publicMetadata("/", "Kuyog Bohol: Car Rental in Bohol, Self-Drive and With Driver",
-    "Rent a car in Bohol from local owners. Drive yourself or hire a car with a driver. Book online in minutes."),
   metadataBase: new URL(SITE_URL),
   title: {
     default: "Kuyog Bohol: Car Rental in Bohol, Self-Drive and With Driver",
     template: "%s | Kuyog Bohol",
   },
   applicationName: "Kuyog Bohol",
-  twitter: { card: "summary_large_image" },
+  robots: { index: false, follow: false },
   icons: {
     icon: [
       { url: "/favicon.ico", type: "image/x-icon" },

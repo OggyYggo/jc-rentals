@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicServerClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/shared";
 import { carPhotoUrl } from "@/lib/car-photo";
 
 export async function canAccessPromoKit() {
@@ -15,7 +16,8 @@ export async function canAccessPromoKit() {
 }
 
 export const getPublicPromoCar = cache(async (carId: string) => {
-  const supabase = await createClient();
+  if (!isSupabaseConfigured()) return null;
+  const supabase = createPublicServerClient();
   const { data } = await supabase
     .from("cars")
     .select("id,owner_id,brand,model,year,seats,transmission,car_type,vehicle_type,engine_cc,helmets_included,is_active,allows_self_drive,allows_with_driver,short_code,car_photos(path,thumb_path,sort_order),car_rates(mode,daily_rate)")
@@ -33,6 +35,17 @@ export const getPublicPromoCar = cache(async (carId: string) => {
     rates: data.car_rates ?? [],
   };
 });
+
+export function lowestDailyRate(
+  car: { allows_self_drive: boolean; allows_with_driver: boolean },
+  rates: { mode: string; daily_rate: number }[],
+) {
+  const prices = rates
+    .filter(({ mode }) => (mode === "self_drive" && car.allows_self_drive) || (mode === "with_driver" && car.allows_with_driver))
+    .map(({ daily_rate }) => Number(daily_rate))
+    .filter(price => Number.isFinite(price) && price > 0);
+  return prices.length ? Math.min(...prices) : undefined;
+}
 
 export async function loadCarForPromo(carId: string) {
   const supabase = await createClient();

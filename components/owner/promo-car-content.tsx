@@ -13,7 +13,7 @@ function peso(value: number) {
   return new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 }).format(value);
 }
 
-export async function PromoCarContent({ carId, backHref = "/owner/promote" }: { carId: string; backHref?: string }) {
+export async function PromoCarContent({ carId, backHref = "/owner/promote", showSharingDebugger = false }: { carId: string; backHref?: string; showSharingDebugger?: boolean }) {
   await connection();
   const car = await loadCarForPromo(carId);
   if (!car) notFound();
@@ -44,6 +44,6 @@ export async function PromoCarContent({ carId, backHref = "/owner/promote" }: { 
       <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#edf2ff]">{car.photoUrl ? <Image src={car.photoUrl} alt={carName} fill unoptimized sizes="180px" className="object-cover"/> : <div className="flex h-full items-center justify-center text-[#6680c8]"><CarFront size={34}/></div>}</div>
       <div><h2 className="text-sm font-semibold text-[#33445b]">{carName}</h2><p className="mt-1 text-[10px] text-[#8793a3]">{[car.car_type, car.seats ? `${car.seats} seats` : null, car.transmission].filter(Boolean).join(" · ")}</p><div className="mt-3 flex flex-wrap gap-2">{rates.map((rate) => <span key={rate.mode} className="rounded-full bg-[#edf2ff] px-2.5 py-1 text-[10px] font-semibold text-[#4567be]">{rate.mode === "self_drive" ? "Self-drive" : "With driver"} · ₱{peso(Number(rate.daily_rate))}/day</span>)}</div></div>
     </div>
-    {car.short_code ? <PromoSharePanel assets={templates} carName={carName} link={link} businessName={car.owner?.business_name || "your business"} captions={captions}/> : <div className="rounded-xl border border-[#f0dfb9] bg-[#fffaf0] p-4 text-xs leading-5 text-[#8a6524]">Apply the promo kit database migration to create this car’s permanent short link before sharing it.</div>}
+    {car.short_code ? <PromoSharePanel assets={templates} carName={carName} link={link} businessName={car.owner?.business_name || "your business"} captions={captions} showSharingDebugger={showSharingDebugger}/> : <div className="rounded-xl border border-[#f0dfb9] bg-[#fffaf0] p-4 text-xs leading-5 text-[#8a6524]">Apply the promo kit database migration to create this car’s permanent short link before sharing it.</div>}
   </>;
 }
