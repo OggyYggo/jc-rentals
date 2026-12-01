@@ -4,15 +4,18 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
+import { isAuthApiError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { TurnstileBox, type TurnstileBoxHandle } from "@/components/turnstile/TurnstileBox";
 import { PasswordField } from "@/components/auth/password-field";
 import { passwordRules, validatePassword } from "@/lib/auth/password-policy";
 import { Logo } from "@/components/logo";
+import { agentAcceptPath } from "@/lib/agents/model";
 import { accountReturnPath, defaultCustomerDestination, googleNextCookie, pickupReturnPath } from "@/lib/auth/google-redirect";
 import { createClient } from "@/lib/supabase/client";
 
 export function AuthForm({ mode, configured, next = defaultCustomerDestination, initialMessage = "", invitedAccount }: { mode: "login" | "signup"; configured: boolean; next?: string; initialMessage?: string; invitedAccount?: { email: string; name: string } }) {
-  const [email, setEmail] = useState(invitedAccount?.email ?? "");
+  const [enteredEmail, setEmail] = useState("");
+  const email = invitedAccount?.email ?? enteredEmail;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [fullName, setFullName] = useState(invitedAccount?.name ?? "");
@@ -28,7 +31,7 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
   const failures = isSignup ? validatePassword(password, { email, fullName }) : [];
   const passwordsMatch = password === confirm;
   const captchaPending = captchaEnabled && !captchaToken;
-  const signupNext = invitedAccount ? encodeURIComponent(next) : "/account/welcome";
+  const signupNext = invitedAccount && !agentAcceptPath(next) ? encodeURIComponent(next) : "/account/welcome";
 
   async function handleEmailAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +57,10 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
           },
         });
         if (authError) throw authError;
+        if (invitedAccount && data.user?.identities?.length === 0) {
+          setError("An account may already use this email. Sign in to accept the invitation, or reset your password from the sign-in form.");
+          return;
+        }
         if (!data.session) {
           setMessage(invitedAccount
             ? "Confirm your email, then return to your original invitation to finish accepting it."
@@ -95,12 +102,30 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
         setError("An account already uses this email. Sign in below to accept the invitation.");
       } else if (authCode === "captcha_failed") {
         setError("The security check failed. Complete it again and retry.");
+      } else if (isSignup && authCode === "email_address_invalid") {
+        setError(invitedAccount
+          ? "This invitation email could not be used to create an account. Ask the owner to send an invitation to a different email address."
+          : "Check your email address or try a different one.");
       } else if (isSignup && authCode === "over_email_send_rate_limit") {
         setError("Too many confirmation emails were requested. Wait a few minutes and try again.");
-      } else if (isSignup && (authCode === "signup_disabled" || authCode === "email_address_not_authorized" || authCode === "unexpected_failure")) {
+      } else if (isSignup && (authCode === "over_request_rate_limit" || (isAuthApiError(authError) && authError.status === 429))) {
+        setError("Too many account creation attempts. Wait a few minutes and try again.");
+      } else if (isSignup && authCode === "email_address_not_authorized") {
+        setError("The confirmation email could not be sent to this address. Contact support for help creating your account.");
+      } else if (isSignup && isAuthApiError(authError) && authError.message === "Error sending confirmation email") {
+        setError("We couldn’t send the confirmation email. Try again later or contact support.");
+      } else if (isSignup && (authCode === "signup_disabled" || authCode === "email_provider_disabled" || authCode === "unexpected_failure" || (isAuthApiError(authError) && (authError.status ?? 0) >= 500))) {
         setError("Account creation is currently unavailable. Contact support if the problem continues.");
+      } else if (isSignup && isAuthRetryableFetchError(authError)) {
+        setError("The sign-up service could not be reached. Try again in a moment.");
       } else {
-        setError(isSignup ? "We could not create your account. Check your details and try again." : "We could not sign you in. Check your email and password and try again.");
+        setError(isSignup ? "Account creation failed. If the problem continues, contact support." : "We could not sign you in. Check your email and password and try again.");
+      }
+      if (isSignup && invitedAccount) {
+        console.warn("Invited account signup failed", {
+          code: typeof authCode === "string" && /^[a-z0-9_]{1,64}$/.test(authCode) ? authCode : undefined,
+          status: isAuthApiError(authError) || isAuthRetryableFetchError(authError) ? authError.status : undefined,
+        });
       }
     } finally {
       turnstile.current?.reset();

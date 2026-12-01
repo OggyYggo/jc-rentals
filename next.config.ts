@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
       ...["/auth/invitation", "/auth/invite-password", "/auth/invite-expired"].map(source => ({
         source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }],
       })),
+      // Turnstile can identify the embedding origin without receiving the invitation URL.
+      { source: "/agent/accept", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
       { source: "/login", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

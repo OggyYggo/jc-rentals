@@ -10,7 +10,7 @@ import { acceptAgent } from "@/lib/agents/actions";
 import { AcceptAgentForm } from "@/components/agents/accept-form";
 
 export const instant = false;
-export const metadata = { title: "Agent invitation", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata = { title: "Agent invitation", robots: { index: false, follow: false }, referrer: "strict-origin" };
 
 type Invite = { name: string; email: string; business: string };
 
