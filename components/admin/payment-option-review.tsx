@@ -30,7 +30,7 @@ export function AdminPaymentOptionReview({ options }: { options: ReviewOption[] 
     });
   }
 
-  return <section className="rounded-xl border bg-white p-5">
+  return <section id="payment-options" className="scroll-mt-24 rounded-xl border bg-white p-5">
     <h2 className="font-semibold">Owner payment options</h2>
     {options.length === 0 && <p className="mt-2 text-sm text-slate-600">No payment options yet.</p>}
     {options.map(option => <article key={option.id} className="mt-4 space-y-3 border-t pt-4">

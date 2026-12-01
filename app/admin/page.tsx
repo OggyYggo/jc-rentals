@@ -3,7 +3,7 @@ import { loadAdminAttention } from "@/lib/admin-attention";
 import { ActivityList, RecentActivity } from "@/components/admin/audit/RecentActivity";
 import { recentActivity } from "@/lib/audit/queries";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CarFront, CircleDollarSign, FileCheck2, Store, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, CarFront, CircleDollarSign, FileCheck2, QrCode, Store, Users } from "lucide-react";
 import { AdminHeading, AdminStat, AdminStatus, adminMoney, mobileCard, peso } from "@/components/admin/ui";
 import { getAdminContext } from "@/lib/admin-context";
 
@@ -50,7 +50,7 @@ export default async function AdminOverviewPage() {
     { title: "Plan payments", note: "Review payments for activation", count: attention.plans, href: "/admin/plan-payments", icon: CircleDollarSign },
     { title: "Review reports", note: "Review flagged customer feedback", count: attention.reviews, href: "/admin/reviews", icon: FileCheck2 },
   ];
-  const taskCount = attentionRows.reduce((sum, row) => sum + (row.count ?? 0), 0);
+  const taskCount = attentionRows.reduce((sum, row) => sum + (row.count ?? 0), attention.ownerQr ?? 0);
   const scanCount = Number(pickup.data?.scanned ?? 0);
   const manualCount = Number(pickup.data?.manual ?? 0);
   const scanPercent = scanCount + manualCount ? Math.round(100 * scanCount / (scanCount + manualCount)) : 0;
@@ -62,7 +62,10 @@ export default async function AdminOverviewPage() {
       <AdminHeading eyebrow={date} title="Admin dashboard" description="Manage the Kuyog Bohol marketplace."/>
       <section className={mobileCard}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Needs attention</h2><span className="rounded-full bg-[#EAF4FF] px-2 py-1 text-[13px] font-semibold text-[#0A47B1]">{taskCount} tasks</span></div>
-        {taskCount === 0 ? <p className="mt-3 text-[#5B6F89]">{attentionRows.every(row => row.count === 0) ? "All caught up" : "Some task counts are unavailable."}</p> : <>
+        <AttentionRow title="Owner QR Verification" note="Review owner payment QR codes"
+          count={attention.ownerQr} href="/admin/owners?qr=pending" icon={QrCode}
+          status={attention.ownerQr === null ? "Unavailable" : attention.ownerQr === 0 ? "None pending" : `${attention.ownerQr} pending`}/>
+        {taskCount === 0 ? <p className="mt-3 text-[#5B6F89]">{attention.ownerQr === 0 && attentionRows.every(row => row.count === 0) ? "All caught up" : "Some task counts are unavailable."}</p> : <>
           {attentionRows.slice(0, 5).map(row => <AttentionRow key={row.title} {...row}/>)}
           {attentionRows.slice(5).some(row => row.count) && <details>
             <summary className="min-h-11 cursor-pointer py-3 font-semibold text-[#0A47B1]">Show more</summary>
@@ -109,13 +112,13 @@ export default async function AdminOverviewPage() {
 }
 
 
-function AttentionRow({ title, note, count, href, icon: Icon }: {
-  title: string; note: string; count: number | null; href: string; icon: typeof CarFront;
+function AttentionRow({ title, note, count, href, icon: Icon, status }: {
+  title: string; note: string; count: number | null; href: string; icon: typeof CarFront; status?: string;
 }) {
-  if (!count) return null;
+  if (!count && !status) return null;
   return <Link href={href} className="flex min-h-14 items-center gap-3 border-b border-[#E3EEF9] py-2 last:border-b-0 focus-visible:outline-2">
     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#EAF4FF] text-[#0A47B1]"><Icon size={17} aria-hidden/></span>
     <span className="min-w-0 flex-1"><strong className="block">{title}</strong><span className="text-[13px] text-[#5B6F89]">{note}</span></span>
-    <span className="rounded-full bg-[#EAF4FF] px-2 font-semibold text-[#0A47B1]">{count}</span><ArrowRight size={15} aria-hidden/>
+    <span className="rounded-full bg-[#EAF4FF] px-2 font-semibold text-[#0A47B1]">{status ?? count}</span><ArrowRight size={15} aria-hidden/>
   </Link>;
 }

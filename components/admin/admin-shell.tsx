@@ -44,12 +44,12 @@ const moreGroups = [
 
 const badgeLabels = {
   deposits: "deposits to review", applications: "applications to review", documents: "customers to verify",
-  topups: "top-ups to verify", plans: "plan payments to review", reviews: "open review reports",
+  ownerQr: "owner payment QR codes to verify", topups: "top-ups to verify", plans: "plan payments to review", reviews: "open review reports",
 };
 
 const badges: Record<string, keyof AdminAttention> = {
   "/admin/payments": "deposits", "/admin/owner-applications": "applications", "/admin/customers": "documents",
-  "/admin/topups": "topups", "/admin/plan-payments": "plans", "/admin/reviews": "reviews",
+  "/admin/owners": "ownerQr", "/admin/topups": "topups", "/admin/plan-payments": "plans", "/admin/reviews": "reviews",
 };
 
 function Badge({ count, label }: { count: number | null; label: string }) {

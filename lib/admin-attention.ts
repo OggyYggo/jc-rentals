@@ -8,6 +8,8 @@ export const loadAdminAttention = cache(async (db: AdminClient) => {
   const requests = {
     deposits: db.from("payments").select("id", options).eq("status", "pending"),
     applications: db.from("owner_applications").select("id", options).eq("status", "pending"),
+    ownerQr: db.from("owner_payment_options").select("id, owners!inner(archived_at)", options)
+      .eq("is_active", true).eq("verified", false).is("rejection_reason", null).is("owners.archived_at", null),
     documents: db.from("profiles").select("id", options).eq("role", "customer").eq("verification", "pending"),
     topups: db.from("owner_credit_ledger").select("id", options).eq("type", "topup").eq("status", "pending"),
     plans: db.from("plan_payments").select("id", options).eq("status", "pending"),

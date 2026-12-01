@@ -65,6 +65,17 @@ export function FeaturedCarsGrid({ cars, mode: initialMode }: { cars: Car[]; mod
     <div role="tablist" aria-label="Filter featured cars by rental mode" className="mt-6 flex flex-wrap gap-2">
       {tabs.map(tab => <button key={tab.mode} type="button" role="tab" aria-selected={mode === tab.mode} onClick={() => selectMode(tab.mode)} className={`rounded-full border px-4 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#2E9BF0] ${mode === tab.mode ? "border-[#0B63CE] bg-[#0B63CE] text-white" : "border-[#D6E6F7] bg-white text-[#0A3D91] hover:bg-[#EAF4FF]"}`}>{tab.label} ({cars.filter(car => matches(car, tab.mode)).length})</button>)}
     </div>
-    {visibleCars.length ? <div key={mode} data-featured-cards className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visibleCars.slice(0, 6).map(car => <CarTile key={car.id} car={car} mode={mode === "all" ? undefined : mode} searchParams={mode === "all" ? {} : { mode }}/>)}</div> : <div key={mode} data-featured-cards data-featured-empty className="mt-5 rounded-2xl border border-dashed border-[#B7D6F4] bg-[#F5FAFF] p-8 text-center text-sm text-[#51657F]">No featured cars offer this mode yet. <Link className="font-semibold text-[#0B63CE] underline" href="/cars">See all cars</Link></div>}
+    {visibleCars.length ? <div
+      key={mode}
+      data-featured-cards
+      role="region"
+      aria-label="Featured vehicles"
+      tabIndex={visibleCars.length > 1 ? 0 : undefined}
+      className="mt-5 grid min-w-0 grid-flow-col auto-cols-[min(85%,22rem)] snap-x snap-proximity gap-5 overflow-x-auto overscroll-x-contain p-1 pb-4 focus-visible:outline-2 focus-visible:outline-[#2E9BF0] sm:auto-cols-[calc((100%-1.25rem)/2)] lg:auto-cols-[calc((100%-2.5rem)/3)]"
+    >
+      {visibleCars.slice(0, 6).map(car => <div key={car.id} className="min-w-0 snap-start">
+        <CarTile car={car} mode={mode === "all" ? undefined : mode} searchParams={mode === "all" ? {} : { mode }}/>
+      </div>)}
+    </div> : <div key={mode} data-featured-cards data-featured-empty className="mt-5 rounded-2xl border border-dashed border-[#B7D6F4] bg-[#F5FAFF] p-8 text-center text-sm text-[#51657F]">No featured cars offer this mode yet. <Link className="font-semibold text-[#0B63CE] underline" href="/cars">See all cars</Link></div>}
   </div>;
 }

@@ -10,11 +10,17 @@ import { AdminFilterChips, AdminStatus, adminInputClass, mobileAction, mobileCar
 import { createClient } from "@/lib/supabase/client";
 
 export type CustomerOption = { id: string; full_name: string; phone: string | null };
-export type OwnerRow = { id: string; profile_id: string; business_name: string; contact_phone: string | null; commission_rate: number; is_active: boolean; archived_at: string | null; active_before_archive: boolean | null; fee_mode: string; cars: { count: number }[]; lowCredits?: boolean; payment_options: { is_active: boolean; verified: boolean }[]; profile: { full_name: string; phone: string | null } | null };
+export type OwnerRow = { id: string; profile_id: string; business_name: string; contact_phone: string | null; commission_rate: number; is_active: boolean; archived_at: string | null; active_before_archive: boolean | null; fee_mode: string; cars: { count: number }[]; lowCredits?: boolean; payment_qr_verified: boolean; payment_options: { is_active: boolean; verified: boolean; rejection_reason: string | null }[]; profile: { full_name: string; phone: string | null } | null };
 
 const ownerViewClass = "rounded-lg border border-[#dbe4fb] px-3 py-2 text-xs font-semibold text-[#4568bd] aria-pressed:bg-[#2457d6] aria-pressed:text-white";
 
-export function OwnerManager({ owners, customers, defaultCommission, canArchive }: { owners: OwnerRow[]; customers: CustomerOption[]; defaultCommission: number; canArchive: boolean }) {
+function pendingQrReview(owner: OwnerRow) {
+  return owner.payment_options.some(option => option.is_active && !option.verified && option.rejection_reason === null);
+}
+
+export function OwnerManager({ owners, customers, defaultCommission, canArchive, pendingQr }: {
+  owners: OwnerRow[]; customers: CustomerOption[]; defaultCommission: number; canArchive: boolean; pendingQr: boolean;
+}) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -26,9 +32,10 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive 
   const [commissionRate, setCommissionRate] = useState(String(defaultCommission));
   const [drafts, setDrafts] = useState<Record<string, { business_name: string; contact_phone: string; commission_rate: string }>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
-  const filtered = useMemo(() => owners.filter((owner) => Boolean(owner.archived_at) === showArchived && `${owner.business_name} ${owner.profile?.full_name ?? ""}`.toLowerCase().includes(search.toLowerCase())), [owners, search, showArchived]);
+  const visibleOwners = useMemo(() => pendingQr ? owners.filter(owner => !owner.archived_at && pendingQrReview(owner)) : owners, [owners, pendingQr]);
+  const filtered = useMemo(() => visibleOwners.filter((owner) => Boolean(owner.archived_at) === showArchived && `${owner.business_name} ${owner.profile?.full_name ?? ""}`.toLowerCase().includes(search.toLowerCase())), [visibleOwners, search, showArchived]);
 
-  const matching = owners.filter(owner => `${owner.business_name} ${owner.profile?.full_name ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const matching = visibleOwners.filter(owner => `${owner.business_name} ${owner.profile?.full_name ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const ownerOptions = [
     { value: "all", label: "All", count: matching.length },
     { value: "active", label: "Active", count: matching.filter(owner => !owner.archived_at && owner.is_active).length },
@@ -120,6 +127,10 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive 
   }
 
   return <div className="space-y-4">
+    {pendingQr && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#EAF4FF] px-4 py-2 text-sm">
+      <h2 className="font-semibold">Owner QR Verification · Pending review</h2>
+      <Link href="/admin/owners" className={mobileAction}>Show all owners</Link>
+    </div>}
     <div role="group" aria-label="Owner list" className="hidden gap-2 lg:flex">
       <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={ownerViewClass}>Current owners</button>
       <button type="button" aria-pressed={showArchived} onClick={() => { setShowArchived(true); setCreating(false); }} className={ownerViewClass}>Archived owners</button>
@@ -142,6 +153,9 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive 
           <div className="my-3 flex flex-wrap items-center gap-2 text-[13px] text-[#5B6F89]">
             <AdminStatus status={owner.archived_at ? "archived" : owner.is_active ? "active" : "inactive"}/>
             <span className="capitalize">{owner.fee_mode}</span><span>{Number(owner.commission_rate) * 100}% commission</span><span>{owner.cars?.[0]?.count ?? 0} vehicles</span>
+            <span className="rounded-full bg-[#EAF4FF] px-2 py-1 text-[#0A47B1]">QR {pendingQrReview(owner) ? "under review"
+              : owner.payment_options.some(option => option.is_active && option.verified) || (!owner.payment_options.length && owner.payment_qr_verified) ? "verified"
+              : owner.payment_options.some(option => option.is_active && option.rejection_reason) ? "rejected" : "not submitted"}</span>
             {owner.lowCredits && <span className="rounded-full bg-[#FFF2D6] px-2 py-1 text-[#8A5A00]">Low credits</span>}
           </div>
           {editing === owner.id && <div className="mb-3 space-y-2">
@@ -150,10 +164,11 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive 
             <label className="block">Commission (%)<input type="number" min="0" max="100" step="0.1" value={Number(draft.commission_rate) * 100} onChange={event => setDrafts(current => ({ ...current, [owner.id]: { ...draft, commission_rate: String(Number(event.target.value) / 100) } }))} className={adminInputClass}/></label>
             <div className="flex flex-wrap gap-2"><button type="button" disabled={busyId !== null} onClick={() => saveOwner(owner)} className={mobilePrimaryAction}>Save</button>
             <button type="button" disabled={busyId !== null} onClick={() => toggleOwner(owner)} className={mobileAction}>{owner.is_active ? "Deactivate" : "Activate"}</button>
-            <Link href={`/admin/owners/${owner.id}`} className={mobileAction}>Review payment</Link></div>
+            </div>
           </div>}
           <div className="flex flex-wrap justify-between gap-2 border-t border-[#E3EEF9] pt-3">
             {!owner.archived_at && <button type="button" aria-expanded={editing === owner.id} onClick={() => setEditing(editing === owner.id ? null : owner.id)} className={mobilePrimaryAction}>{editing === owner.id ? "Close edit" : "Edit"}</button>}
+            {!owner.archived_at && <Link href={`/admin/owners/${owner.id}#payment-options`} className={mobileAction}>Review QR</Link>}
             {canArchive && <button type="button" disabled={busyId !== null} onClick={() => setArchived(owner, !owner.archived_at)} className={mobileAction}>{owner.archived_at ? "Restore" : "Archive"}</button>}
           </div>
         </article>;
