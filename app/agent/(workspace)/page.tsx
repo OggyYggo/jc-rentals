@@ -4,6 +4,7 @@ import { agentEarnings } from "@/lib/agents/model";
 import { manilaMonth } from "@/lib/booking-revenue";
 import { paymentPeso } from "@/lib/payment-format";
 import { AgentVehicleList } from "@/components/agents/vehicles";
+import { AgentSignInGuide } from "@/components/agents/sign-in-guide";
 import { staffAction, staffCard } from "@/components/staff/shared";
 
 export default async function AgentHome() {
@@ -27,5 +28,6 @@ export default async function AgentHome() {
       <div className="flex items-center justify-between gap-2"><h2 className="font-heading text-lg font-bold">Your vehicles</h2><Link href="/agent/vehicles" className={staffAction}>View all</Link></div>
       <AgentVehicleList vehicles={vehicles.slice(0,5)} agentId={membership.id} />
     </section> : <p className={staffCard}>You have read-only access to your earnings history.</p>}
+    <AgentSignInGuide />
   </>;
 }

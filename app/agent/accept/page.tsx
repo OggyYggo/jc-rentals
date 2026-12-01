@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { AuthForm } from "@/components/customer/auth-form";
+import { InviteReady } from "@/components/auth/shared";
 import { StaffLoadError } from "@/components/staff/load-error";
 import { staffAction, staffCard } from "@/components/staff/shared";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +15,8 @@ export const metadata = { title: "Agent invitation", robots: { index: false, fol
 
 type Invite = { name: string; email: string; business: string };
 
-export default async function AgentAccept({ searchParams }: { searchParams: Promise<{ token?: string | string[]; mode?: string }> }) {
-  const { token,mode } = await searchParams;
+export default async function AgentAccept({ searchParams }: { searchParams: Promise<{ token?: string | string[]; mode?: string; auth?: string }> }) {
+  const { token, mode, auth } = await searchParams;
   const validToken = typeof token === "string" && inviteTokenPattern.test(token) ? token : null;
   let invite: Invite | null = null;
   let email: string | undefined;
@@ -34,11 +35,10 @@ export default async function AgentAccept({ searchParams }: { searchParams: Prom
   const path = `/agent/accept?token=${validToken}`;
   const correct = email === invite.email;
   return <main className="mx-auto max-w-lg space-y-4 p-4 font-body text-[#0F2342]">
-    <section className={`${staffCard} space-y-3`}>
-      <h1 className="break-words font-heading text-2xl font-bold">{invite.business} invited you</h1>
-      <p>Share their vehicles, set your own markup and track your earnings.</p>
-      {correct && <AcceptAgentForm action={acceptAgent.bind(null,validToken)} />}
-    </section>
-    {!correct && <AuthForm key={mode} mode={mode === "login" ? "login" : "signup"} configured next={path} invitedAccount={{ email:invite.email,name:invite.name }} />}
+    {correct && <InviteReady name={invite.name} business={invite.business}>
+      <AcceptAgentForm action={acceptAgent.bind(null,validToken)} />
+    </InviteReady>}
+    {!correct && <AuthForm key={mode} mode={mode === "login" ? "login" : "signup"} configured next={path}
+      authNotice={auth === "wrong" || email ? "wrong" : auth} invitedAccount={{ email: invite.email, name: invite.name, business: invite.business, kind: "agent" }} />}
   </main>;
 }

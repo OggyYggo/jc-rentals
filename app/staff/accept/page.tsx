@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { pickupTokenPattern } from "@/lib/pickup/model";
 import { staffAbilities, staffError } from "@/lib/staff/content";
 import { AuthForm } from "@/components/customer/auth-form";
-import { StaffRules, staffAction, staffCard, staffPrimary } from "@/components/staff/shared";
+import { InviteReady } from "@/components/auth/shared";
+import { StaffRules, staffAction, staffCard } from "@/components/staff/shared";
 import { AcceptStaffButton } from "@/components/staff/accept-button";
 import { StaffLoadError } from "@/components/staff/load-error";
 import { isSupabaseConfigured } from "@/lib/supabase/shared";
@@ -14,7 +15,7 @@ export const metadata = { title: "Handover staff invitation" };
 type Preview = { display_name: string; email: string; business: string };
 
 export default async function StaffAcceptPage({ searchParams }: PageProps<"/staff/accept">) {
-  const { token, mode } = await searchParams;
+  const { token, mode, auth } = await searchParams;
   const valid = typeof token === "string" && pickupTokenPattern.test(token);
   let invite: Preview | null = null;
   let email: string | undefined;
@@ -35,22 +36,13 @@ export default async function StaffAcceptPage({ searchParams }: PageProps<"/staf
   const path = `/staff/accept?token=${token}`;
   const correct = email?.toLowerCase() === invite.email;
   const authMode = mode === "login" ? "login" : "signup";
-  const showAccountChoices = Boolean(email && !correct && mode !== "login" && mode !== "signup");
   return <main className="mx-auto max-w-lg space-y-4 p-4 font-body text-[#0F2342]">
-    <section className={`${staffCard} space-y-3`}>
-      <h1 className="break-words font-heading text-2xl font-bold">{invite.business} invited you</h1>
-      <p>You can scan pickup passes and hand over vehicles for them.</p>
+    {correct && <InviteReady name={invite.display_name} business={invite.business}>
       <StaffRules items={staffAbilities.slice(0,3)} />
-      {correct && <AcceptStaffButton token={token} />}
-      {showAccountChoices && <div className="space-y-2">
-        <p>Use the invited email address. If this is your first time using Kuyog Bohol, create an account and choose your own password.</p>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`${path}&mode=signup`} prefetch={false} className={staffPrimary}>Create an account</Link>
-          <Link href={`${path}&mode=login`} prefetch={false} className={staffAction}>Sign in with the invited email</Link>
-        </div>
-      </div>}
-    </section>
-    {!correct && !showAccountChoices && <AuthForm key={authMode} mode={authMode} configured next={path}
-      invitedAccount={{ email:invite.email,name:invite.display_name }} />}
+      <AcceptStaffButton token={token} />
+    </InviteReady>}
+    {!correct && <AuthForm key={authMode} mode={authMode} configured next={path}
+      authNotice={auth === "wrong" || email ? "wrong" : typeof auth === "string" ? auth : undefined}
+      invitedAccount={{ email: invite.email, name: invite.display_name, business: invite.business, kind: "staff" }} />}
   </main>;
 }

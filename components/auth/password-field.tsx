@@ -2,7 +2,12 @@
 
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
-import { passwordRules, type PasswordRule } from "@/lib/auth/password-policy";
+import { Dialog } from "@base-ui/react/dialog";
+import { useOnboardingLanguage } from "@/components/onboarding/shared";
+import { authCopy } from "@/lib/onboarding/content";
+import { validatePassword, type PasswordIdentity, type PasswordRule } from "@/lib/auth/password-policy";
+import { passwordWords } from "@/lib/auth/password-words";
+import { authButton, authInput, authLink } from "./shared";
 
 type Props = {
   label: string;
@@ -11,42 +16,76 @@ type Props = {
   failures?: PasswordRule[];
   mismatch?: boolean;
   disabled?: boolean;
-  roomy?: boolean;
+  current?: boolean;
+  identity?: PasswordIdentity;
+  onSuggestion?: (value: string) => void;
 };
 
-export function PasswordField({ label, value, onChange, failures, mismatch, disabled, roomy }: Props) {
+function randomIndex(size: number) {
+  const bytes = new Uint16Array(1);
+  const limit = 65536 - 65536 % size;
+  do { crypto.getRandomValues(bytes); } while (bytes[0] >= limit);
+  return bytes[0] % size;
+}
+
+function suggest(identity?: PasswordIdentity) {
+  let value: string;
+  do {
+    const words = Array.from({ length: 3 }, () => passwordWords[randomIndex(passwordWords.length)]);
+    value = `${words.join(" ")} ${String(randomIndex(100)).padStart(2, "0")}`;
+  } while (validatePassword(value, identity).length);
+  return value;
+}
+
+export function PasswordField({ label, value, onChange, failures, mismatch, disabled, current, identity, onSuggestion }: Props) {
   const id = useId();
+  const copy = authCopy[useOnboardingLanguage()];
   const [visible, setVisible] = useState(false);
-  const rules = Object.entries(passwordRules) as [PasswordRule, string][];
-  const passed = value && failures ? rules.length - failures.length : 0;
-  return <div className={`space-y-2 text-[#43536a] ${roomy ? "text-sm" : "text-xs"}`}>
-    <label htmlFor={id} className="font-medium">{label}</label>
-    <div className="flex rounded-lg border border-[#dfe5ec] bg-white focus-within:border-[#6e91e8]">
-      <input id={id} required disabled={disabled} autoComplete="new-password" autoCapitalize="none" spellCheck={false}
+  const [suggestion, setSuggestion] = useState("");
+  const describedBy = [failures ? `${id}-rules` : "", mismatch ? `${id}-match` : ""].filter(Boolean).join(" ") || undefined;
+  return <div className="space-y-2 text-[17px]">
+    <label htmlFor={id} className="font-semibold">{label}</label>
+    <div className="flex rounded-xl border border-[#AFC5DC] bg-white focus-within:ring-2 focus-within:ring-[#0A47B1]">
+      <input id={id} required disabled={disabled} autoComplete={current ? "current-password" : "new-password"} autoCapitalize="none" spellCheck={false}
         type={visible ? "text" : "password"} value={value} onChange={event => onChange(event.target.value)}
-        aria-describedby={failures ? `${id}-rules` : mismatch ? `${id}-match` : undefined}
-        aria-invalid={mismatch || undefined}
-        className={`min-w-0 flex-1 rounded-lg px-3 text-[#26364e] outline-none ${roomy ? "h-11 text-base" : "h-10 text-sm"}`} />
-      <button type="button" disabled={disabled} aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
-        onClick={() => setVisible(!visible)} className={`px-3 font-semibold text-[#2457d6] ${roomy ? "min-h-11" : ""}`}>
-        {visible ? "Hide" : "Show"}
+        aria-describedby={describedBy} aria-invalid={mismatch || undefined}
+        className={`${authInput} min-w-0 flex-1 border-0 focus-visible:outline-none`} />
+      <button type="button" disabled={disabled} aria-controls={id}
+        onClick={() => setVisible(!visible)} className={`${authLink} w-[72px] shrink-0 px-0`}>
+        {visible ? copy.hide : copy.show}
       </button>
     </div>
-    {failures && <div id={`${id}-rules`} className="space-y-2">
-      <div role="progressbar" aria-label="Password strength" aria-valuemin={0} aria-valuemax={rules.length} aria-valuenow={passed}
-        className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-        <div className={`h-full ${passed === rules.length ? "bg-green-700" : "bg-[#2457d6]"}`} style={{ width: `${100 * passed / rules.length}%` }} />
-      </div>
-      <ul className={`grid gap-1 leading-4 ${roomy ? "text-[13px]" : "text-[11px]"}`}>
-        {rules.map(([rule, text]) => {
-          const meetsRule = Boolean(value) && !failures.includes(rule);
-          return <li key={rule} className={`flex items-start gap-1.5 ${meetsRule ? "text-green-800" : "text-[#53637a]"}`}>
-            {meetsRule ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}
-            <span><span className="sr-only">{meetsRule ? "Met. " : "Required. "}</span>{text}</span>
+    {failures && <div id={`${id}-rules`} className="space-y-2 text-[#5B6F89]">
+      <p>{copy.hint}</p>
+      <ul className="grid gap-2">
+        {([["length", copy.min], ["common", copy.uncommon]] as const).map(([rule, text]) => {
+          const met = Boolean(value) && !failures.includes(rule);
+          return <li key={rule} className="flex items-start gap-2">
+            <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full ${met ? "bg-[#E3F7EA] text-[#12703A]" : "bg-[#EAF4FF] text-[#5B6F89]"}`}>{met ? <Check size={16} /> : <X size={15} />}</span>
+            <span><span className="font-semibold">{met ? copy.met : copy.required}</span> {text}</span>
           </li>;
         })}
       </ul>
     </div>}
-    {mismatch && <p id={`${id}-match`} className="text-red-800">The passwords do not match.</p>}
+    {mismatch && <p id={`${id}-match`} role="alert" className="text-[#8A5A00]">{copy.mismatch}</p>}
+    {failures && <Dialog.Root open={Boolean(suggestion)} onOpenChange={open => setSuggestion(open ? suggest(identity) : "")}>
+      <Dialog.Trigger type="button" disabled={disabled} className={authLink}>{copy.suggest}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-[100] bg-[#0F2342]/50" />
+        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-[101] mx-auto grid max-h-[85dvh] max-w-lg gap-4 overflow-auto rounded-t-3xl bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] font-body text-[17px] text-[#0F2342] motion-safe:transition-[opacity,transform] motion-safe:duration-250 motion-safe:ease-[cubic-bezier(.22,1,.36,1)] motion-safe:data-[starting-style]:translate-y-4 motion-safe:data-[ending-style]:translate-y-4 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
+          <Dialog.Title className="font-heading text-2xl font-bold">{copy.suggestedTitle}</Dialog.Title>
+          <p aria-live="polite" aria-atomic="true" className="break-words rounded-2xl border-2 border-dashed border-[#AFC5DC] bg-[#F3F9FF] p-4 text-2xl font-semibold">{suggestion}</p>
+          <Dialog.Description>{copy.suggestionHelp}</Dialog.Description>
+          <button type="button" className={authButton} onClick={() => {
+            onChange(suggestion);
+            onSuggestion?.(suggestion);
+            setVisible(true);
+            setSuggestion("");
+          }}>{copy.useSuggestion}</button>
+          <button type="button" className={authLink} onClick={() => setSuggestion(suggest(identity))}>{copy.another}</button>
+          <Dialog.Close type="button" className={authLink}>{copy.back}</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>}
   </div>;
 }

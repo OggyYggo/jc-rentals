@@ -24,10 +24,10 @@ export function useOnboardingLanguage(): Language {
     selectedLanguage ?? (readStorage(languageKey) === "ceb" ? "ceb" : "en"), () => "en");
 }
 
-export function LanguageToggle({ language }: { language: Language }) {
+export function LanguageToggle({ language, roomy = false }: { language: Language; roomy?: boolean }) {
   return <div role="group" aria-label={onboardingCopy[language].language} className="inline-flex w-fit rounded-xl border border-[#D6E6F7] bg-white p-0.5">
     {(Object.keys(languages) as Language[]).map(value => <button key={value} type="button" aria-pressed={value === language}
-      className={`${secondary} aria-pressed:bg-[#EAF4FF]`} onClick={() => {
+      className={`${secondary} aria-pressed:bg-[#EAF4FF] ${roomy ? "!text-[17px]" : ""}`} onClick={() => {
         selectedLanguage = value;
         writeStorage(languageKey, value);
         window.dispatchEvent(new Event(languageEvent));

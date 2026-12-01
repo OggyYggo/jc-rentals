@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validatePassword } from "../lib/auth/password-policy.ts";
+import { passwordRules, validatePassword } from "../lib/auth/password-policy.ts";
 import { addCalendarDays, calendarDayKey, localCalendarDate, nextFreeRange, overlapsAvailability } from "../lib/cars/availability.ts";
 import { readAvailability } from "../lib/cars/read-availability.ts";
 
-test("new passwords reject missing requirements, weak patterns and personal data", () => {
+test("new passwords accept short sentences and reject weak patterns and personal data", () => {
   for (const [password, rule] of [
-    ["Abcdef1!", "length"], ["abcdefghij1!", "uppercase"], ["ABCDEFGHIJ1!", "lowercase"],
-    ["Abcdefghij!!", "number"], ["Abcdefghij12", "symbol"], ["Mango-Tricycle-48! ", "spaces"],
+    ["boat", "length"], ["          ", "length"],
     ["Password123!", "common"], ["Kuyogbohol123!", "common"], ["Qwerty123!", "common"],
     ["Scooter-Aaaaaaaa-4!", "common"], ["Mango-12345-Trip!", "common"],
-    ["Mango-Tricycle-48!" + "\u{1F34B}".repeat(15), "length"],
+    ["my boat ride " + "\u{1F34B}".repeat(15), "bytes"],
   ]) assert.ok(validatePassword(password).includes(rule), rule);
 
   assert.deepEqual(validatePassword("Mango-Tricycle-48!"), []);
+  assert.deepEqual(validatePassword("my boat ride 2026"), []);
+  assert.deepEqual(validatePassword("my boat ride"), []);
+  assert.equal(passwordRules[validatePassword("boat")[0]], "Almost there. Add a few more letters.");
   assert.ok(validatePassword("Mango-Tricycle-48!", { email: "mango@example.invalid" }).includes("personal"));
   assert.ok(validatePassword("Mango-Tricycle-48!", { fullName: "Alma Mango" }).includes("personal"));
 });

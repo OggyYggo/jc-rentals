@@ -3,7 +3,7 @@
 import { ChevronDown, CirclePlay } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { markOwnerOnboarding } from "@/lib/onboarding/actions";
-import { creditSteps, onboardingCopy } from "@/lib/onboarding/content";
+import { authCopy, creditSteps, onboardingCopy } from "@/lib/onboarding/content";
 import { OwnerTour, type TourSettings } from "./owner-tour";
 import { focus, LanguageToggle, secondary, surface, useOnboardingLanguage } from "./shared";
 
@@ -38,7 +38,7 @@ export function OwnerHelp({ settings, rate, email, openDeposit }: {
       <LanguageToggle language={language} />
     </header>
     <div className={`${surface} divide-y divide-[#E3EEF9] !py-1`}>
-      {[...copy.guides, copy.depositsGuide, copy.agentsGuide].map((guide, index) => <details key={index} name="owner-guides" className="group"
+      {[...copy.guides, copy.depositsGuide, copy.agentsGuide, authCopy[language].guide].map((guide, index) => <details key={index} name="owner-guides" className="group"
         open={index === 1 && openDeposit ? true : undefined}
         onToggle={event => { if (index === 1 && event.currentTarget.open) recordDepositGuide(); }}>
         <summary className={`flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-2 [&::-webkit-details-marker]:hidden ${focus}`}>

@@ -1,16 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { PasswordField } from "./password-field";
-import { SubmitButton } from "@/components/loading/SubmitButton";
 import { validatePassword } from "@/lib/auth/password-policy";
 import { useConnectionStatus } from "@/lib/connection/provider";
 import { verifyCustomerInvitation, finishCustomerSetup } from "@/app/auth/invitation/actions";
-
-const card = "mx-auto max-w-md space-y-4 px-5 py-10 font-body text-[#0F2342]";
-const action = "min-h-11 w-full rounded-full bg-[#0A47B1] px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A47B1] disabled:opacity-50";
+import { LanguageToggle, useOnboardingLanguage } from "@/components/onboarding/shared";
+import { authCopy } from "@/lib/onboarding/content";
+import { AuthHelp, AuthSpinner, AuthTerms, authAlert, authButton, authCard, authInput, authTitle } from "./shared";
 
 export function OpenCustomerInvite({ id }: { id: string }) {
   const router = useRouter();
@@ -18,11 +16,15 @@ export function OpenCustomerInvite({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [pending, submit] = useTransition();
   const offline = useConnectionStatus() === "offline";
-  return <main className={card}>
-    <h1 className="font-heading text-2xl font-bold">You’re invited to Kuyog Bohol</h1>
-    <p className="text-sm text-[#5B6F89]">Open your invitation to set up your account.</p>
-    {error && <p role="alert" className="text-sm text-[#A12A2A]">{error}</p>}
-    <SubmitButton unstyled type="button" className={action} busy={pending} disabled={offline} onClick={() => {
+  const language = useOnboardingLanguage();
+  const copy = authCopy[language];
+  return <main className="px-4 py-8"><section className={authCard} lang={language}>
+    <LanguageToggle language={language} roomy />
+    <h1 className={authTitle}>{copy.customerInvite}</h1>
+    <p className="text-[#5B6F89]">{copy.customerInviteIntro}</p>
+    {error && <p role="alert" className={authAlert}>{language === "en" ? error : copy.openInviteFailed}</p>}
+    {offline && <p role="status" className={authAlert}>{copy.offline}</p>}
+    <button type="button" className={authButton} disabled={offline || pending} onClick={() => {
       token.current ||= new URLSearchParams(window.location.hash.slice(1)).get("token_hash") ?? "";
       if (!token.current) return router.replace("/auth/invite-expired");
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
@@ -31,8 +33,9 @@ export function OpenCustomerInvite({ id }: { id: string }) {
         try { const result = await verifyCustomerInvitation(id, token.current); if (result?.error) setError(result.error); }
         catch { setError("We couldn’t open the invitation. Try again shortly."); }
       });
-    }}>Set up my account</SubmitButton>
-  </main>;
+    }}>{pending && <AuthSpinner />}{pending ? copy.busy : copy.openInvite}</button>
+    <AuthHelp language={language} />
+  </section></main>;
 }
 
 export function CreateInvitedPassword({ name, email }: { name: string; email: string }) {
@@ -41,11 +44,17 @@ export function CreateInvitedPassword({ name, email }: { name: string; email: st
   const [error, setError] = useState("");
   const [pending, submit] = useTransition();
   const offline = useConnectionStatus() === "offline";
+  const language = useOnboardingLanguage();
+  const copy = authCopy[language];
   const failures = validatePassword(password, { fullName: name, email });
-  return <main className={card}>
-    <h1 className="font-heading text-2xl font-bold">Welcome, {name.split(/\s+/)[0]}</h1>
+  const [submitted, setSubmitted] = useState(false);
+  return <main className="px-4 py-8"><section className={authCard} lang={language}>
+    <LanguageToggle language={language} roomy />
+    <h1 className={authTitle}>{copy.welcome(name.split(/\s+/)[0])}</h1>
+    {offline && <p role="status" className={authAlert}>{copy.offline}</p>}
     <form className="space-y-4" onSubmit={event => {
       event.preventDefault();
+      setSubmitted(true);
       if (pending || offline || !agreed || failures.length) return;
       setError("");
       submit(async () => {
@@ -53,15 +62,13 @@ export function CreateInvitedPassword({ name, email }: { name: string; email: st
         catch { setError("We couldn’t finish setup. Try again."); }
       });
     }}>
-      <label className="block text-sm font-semibold">Email<input readOnly value={email} autoComplete="email"
-        className="mt-1 block min-h-11 w-full rounded-lg border border-[#D6E6F7] bg-[#F3F9FF] px-3 text-base"/></label>
-      <PasswordField label="Create password" value={password} onChange={setPassword} failures={failures} disabled={pending} roomy/>
-      <label className="flex min-h-11 items-center gap-3 text-sm">
-        <input type="checkbox" required checked={agreed} onChange={event => setAgreed(event.target.checked)} className="size-5 shrink-0 accent-[#0A47B1]"/>
-        <span>I agree to the <Link href="/terms" className="text-[#0A47B1] underline">Terms</Link> and <Link href="/privacy" className="text-[#0A47B1] underline">Privacy notice</Link>.</span>
-      </label>
-      {error && <p role="alert" className="text-sm text-[#A12A2A]">{error}</p>}
-      <SubmitButton unstyled type="submit" busy={pending} disabled={!agreed || failures.length > 0 || offline} className={action}>Create account</SubmitButton>
+      <label className="block font-semibold">{copy.email}<input readOnly value={email} autoComplete="email" className={authInput}/></label>
+      <PasswordField label={copy.makePassword} value={password} onChange={setPassword} failures={failures} identity={{ email, fullName: name }} disabled={pending}/>
+      <AuthTerms language={language} agreed={agreed} onChange={setAgreed} />
+      {submitted && failures.length > 0 && <p role="alert" className={authAlert}>{copy.rules[failures[0]]}</p>}
+      {error && <p role="alert" className={authAlert}>{language === "en" ? error : copy.saveFailed}</p>}
+      <button type="submit" disabled={offline || pending} className={authButton}>{pending && <AuthSpinner />}{pending ? copy.busy : copy.create}</button>
     </form>
-  </main>;
+    <AuthHelp language={language} />
+  </section></main>;
 }

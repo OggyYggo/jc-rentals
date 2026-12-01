@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { accountReturnPath, googleNextCookie, pickupReturnPath } from "@/lib/auth/google-redirect";
+import { accountReturnPath, googleNextCookie, googleOwnerCookie, pickupReturnPath } from "@/lib/auth/google-redirect";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/shared";
 import { agentAcceptPath } from "@/lib/agents/model";
@@ -7,6 +7,9 @@ import { staffAcceptPath } from "@/lib/staff/content";
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const intent = request.cookies.get(googleNextCookie)?.value;
+  const invite = staffAcceptPath(intent) ?? agentAcceptPath(intent);
+  const ownerUserId = intent === "/owner/welcome" ? request.cookies.get(googleOwnerCookie)?.value : undefined;
 
   function returnTo(path: string, clearHash = false) {
     const target = new URL(path, request.url);
@@ -14,10 +17,11 @@ export async function GET(request: NextRequest) {
     if (clearHash) target.hash = "#";
     const response = NextResponse.redirect(target);
     response.cookies.set(googleNextCookie, "", { path: "/auth/callback", maxAge: 0 });
+    response.cookies.set(googleOwnerCookie, "", { path: "/auth/callback", maxAge: 0 });
     return response;
   }
 
-  if (params.get("error") === "access_denied") return returnTo("/login?error=auth_cancelled", true);
+  if (params.get("error") === "access_denied") return returnTo(invite ? `${invite}&auth=auth_cancelled` : ownerUserId ? "/owner/welcome" : "/login?error=auth_cancelled", true);
   if (!isSupabaseConfigured()) return returnTo("/login", true);
 
   const code = params.get("code");
@@ -25,8 +29,24 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const staff = staffAcceptPath(params.get("next")) ?? agentAcceptPath(params.get("next"));
-      if (staff) return returnTo(staff);
+      if (invite || ownerUserId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (invite) {
+          const token = new URL(invite, request.url).searchParams.get("token")!;
+          const { data: preview } = await supabase.rpc(agentAcceptPath(invite) ? "agent_invite_preview" : "staff_invite_preview", { p_token: token });
+          const expected = (preview as { email?: string } | null)?.email;
+          if (expected && user?.email?.toLowerCase() !== expected.toLowerCase()) {
+            await supabase.auth.signOut({ scope: "local" });
+            return returnTo(`${invite}&auth=wrong`, true);
+          }
+          return returnTo(invite, true);
+        }
+        if (user?.id === ownerUserId) return returnTo("/owner", true);
+        await supabase.auth.signOut({ scope: "local" });
+        return returnTo("/login?error=wrong_owner", true);
+      }
+      const legacyInvite = staffAcceptPath(params.get("next")) ?? agentAcceptPath(params.get("next"));
+      if (legacyInvite) return returnTo(legacyInvite);
       const pickup = pickupReturnPath(params.get("next") ?? request.cookies.get(googleNextCookie)?.value);
       if (pickup) return returnTo(pickup);
       const { data: { user } } = await supabase.auth.getUser();
@@ -43,5 +63,5 @@ export async function GET(request: NextRequest) {
       return returnTo(accountReturnPath(params.get("next") ?? request.cookies.get(googleNextCookie)?.value));
     }
   }
-  return returnTo("/login?error=auth", true);
+  return returnTo(invite ? `${invite}&auth=auth` : "/login?error=auth", true);
 }

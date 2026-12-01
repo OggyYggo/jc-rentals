@@ -1,14 +1,10 @@
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_BYTES = 72;
 export const passwordRules = {
-  length: `Use ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_BYTES} characters (up to ${MAX_PASSWORD_BYTES} UTF-8 bytes).`,
-  uppercase: "Add an uppercase letter.",
-  lowercase: "Add a lowercase letter.",
-  number: "Add a number.",
-  symbol: "Add a symbol such as ! or @.",
-  spaces: "Remove leading or trailing spaces.",
-  personal: "Leave out your name and the part of your email before @.",
-  common: "Choose a less common password without simple patterns.",
+  length: "Almost there. Add a few more letters.",
+  bytes: "This password is too long. Try a shorter sentence.",
+  common: "This password is too easy to guess. Try a short sentence.",
+  personal: "Please do not use your name or email in the password.",
 } as const;
 export type PasswordRule = keyof typeof passwordRules;
 export type PasswordIdentity = { email?: string; fullName?: string };
@@ -30,6 +26,7 @@ starwars pokemon hello hello123 loveme flower mustang zaq12wsx access kuyogbohol
 function common(password: string) {
   const compact = password.toLowerCase().replace(/[^a-z0-9]/g, "");
   const base = compact.replace(/\d+$/, "");
+  if (!/[\p{L}\p{N}]/u.test(password)) return true;
   if (commonPasswords.has(compact) || commonPasswords.has(base)) return true;
   if (/(.)\1{4,}/.test(compact) || /^(.{1,3})\1{2,}$/.test(compact)) return true;
   return ["01234567890", "9876543210", "abcdefghijklmnopqrstuvwxyz", "zyxwvutsrqponmlkjihgfedcba", "qwertyuiop", "asdfghjkl", "zxcvbnm"]
@@ -45,12 +42,8 @@ export function validatePassword(password: string, { email = "", fullName = "" }
   const name = fullName.trim().toLowerCase().normalize("NFC");
   const names = [name, ...name.split(/\s+/)].filter(part => part.length >= 3);
   const failed: Record<PasswordRule, boolean> = {
-    length: Array.from(password).length < MIN_PASSWORD_LENGTH || new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES,
-    uppercase: !/[A-Z]/.test(password),
-    lowercase: !/[a-z]/.test(password),
-    number: !/[0-9]/.test(password),
-    symbol: !Array.from(password).some(character => "!@#$%^&*()_+-=[]{};'\\:\"|<>?,./`~".includes(character)),
-    spaces: password !== password.trim(),
+    length: Array.from(password.trim()).length < MIN_PASSWORD_LENGTH,
+    bytes: new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES,
     personal: (Boolean(emailName) && normalized.includes(emailName)) || names.some(part => normalized.includes(part)),
     common: common(password),
   };
