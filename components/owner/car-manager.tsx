@@ -75,7 +75,7 @@ function PhotoPreview({ file }: { file: File }) {
   return <img ref={image} alt="" className="size-full rounded object-cover" />;
 }
 
-export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, usage, hiddenByPlan = 0 }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; usage: {used:number;limit:number}|null; hiddenByPlan?:number }) {
+export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false, usage, hiddenByPlan = 0, creditShortfall }: { cars: OwnerCar[]; ownerId: string; safetyDeposits: OwnerSafetyDeposits; initialOpen?: boolean; usage: {used:number;limit:number}|null; hiddenByPlan?:number; creditShortfall: {available:number;minimum:number}|null }) {
   const router = useRouter();
   const offline = useConnectionStatus() === "offline";
   const formRef = useRef<HTMLFormElement>(null);
@@ -99,13 +99,15 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
   const [busy, setBusy] = useState(false);
   const [photoBusyId, setPhotoBusyId] = useState<string>();
   const query = search.trim().toLocaleLowerCase();
+  const needsTopUp = Boolean(creditShortfall);
   const filtered = cars.filter(car =>
     `${car.brand} ${car.model} ${car.plate_number ?? ""}`.toLocaleLowerCase().includes(query)
     && (vehicleFilter === "all" || car.vehicle_type === vehicleFilter)
-    && (statusFilter === "all" || fleetStatus(car) === statusFilter),
+    && (statusFilter === "all" || fleetStatus(car, needsTopUp) === statusFilter),
   );
   const hasFilters = Boolean(query || vehicleFilter !== "all" || statusFilter !== "all");
-  const activeCount = cars.filter(car => fleetStatus(car) === "active").length;
+  const activeCount = cars.filter(car => fleetStatus(car, needsTopUp) === "active").length;
+  const blockedByCredits = cars.some(car => fleetStatus(car, needsTopUp) === "topup");
   const editingId = editing?.id;
   useEffect(() => {
     if (!isOpen) {
@@ -304,6 +306,10 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         {hiddenByPlan > 0 && <p className="text-xs font-medium text-amber-900 lg:mt-1">{hiddenByPlan} hidden by plan</p>}
       </div>
     </section>
+    {creditShortfall && blockedByCredits && <section aria-label="Listing credits" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+      <p>Vehicles marked <strong>Needs top-up</strong> are hidden from customers. You have {paymentPeso(creditShortfall.available)} available and need at least {paymentPeso(creditShortfall.minimum)}.</p>
+      <a href="/owner/credits/top-up" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold underline underline-offset-2 focus-visible:outline-2">Top up credits</a>
+    </section>}
 
     <div className={`rounded-xl border border-[#dce5f1] bg-white p-3 ${isOpen ? "hidden lg:block" : ""}`}>
       <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
@@ -317,6 +323,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         </FleetFilter>
         <FleetFilter label="Listing status" value={statusFilter} onChange={setStatusFilter}>
           <option value="all">All statuses</option><option value="active">Active</option><option value="hidden">Hidden</option><option value="plan">Hidden by plan</option>
+          {(blockedByCredits || statusFilter === "topup") && <option value="topup">Needs top-up</option>}
         </FleetFilter>
         <button type="button" onClick={openNewCar} className="hidden min-h-11 items-center gap-2 rounded-lg bg-[#2457d6] px-3.5 text-sm font-semibold text-white hover:bg-[#1d4ed8] lg:inline-flex"><Plus size={15} aria-hidden="true" />Add vehicle</button>
       </div>
@@ -392,7 +399,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
       </section>}
 
     <div className={isOpen ? "hidden lg:block" : undefined}>
-      {filtered.length ? <FleetList cars={filtered} busy={busy} onEdit={openEditor} onToggle={toggleActive} />
+      {filtered.length ? <FleetList cars={filtered} needsTopUp={needsTopUp} busy={busy} onEdit={openEditor} onToggle={toggleActive} />
         : <div className="rounded-xl border border-[#dce5f1] bg-white px-5 py-8 text-center lg:py-14">
           <span className="mx-auto grid size-11 place-items-center rounded-xl bg-[#edf4ff] text-[#315fae]"><CarFront size={20} aria-hidden="true" /></span>
           <h2 className="mt-3 text-sm font-semibold text-[#20334e]">{hasFilters ? "No matching vehicles" : "No vehicles yet"}</h2>

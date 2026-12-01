@@ -8,16 +8,19 @@ const listingStatuses = {
   active: { label: "Active", style: "bg-emerald-50 text-emerald-800" },
   hidden: { label: "Hidden", style: "bg-slate-100 text-slate-700" },
   plan: { label: "Hidden by plan", style: "bg-amber-50 text-amber-900" },
+  topup: { label: "Needs top-up", style: "bg-amber-50 text-amber-900" },
 } as const;
 
 type FleetStatus = keyof typeof listingStatuses;
 
-export function fleetStatus(car: OwnerCar): FleetStatus {
-  return car.plan_hidden ? "plan" : car.is_active ? "active" : "hidden";
+export function fleetStatus(car: OwnerCar, needsTopUp: boolean): FleetStatus {
+  if (car.plan_hidden) return "plan";
+  if (!car.is_active) return "hidden";
+  return needsTopUp ? "topup" : "active";
 }
 
-function ListingStatus({ car }: { car: OwnerCar }) {
-  const listing = listingStatuses[fleetStatus(car)];
+function ListingStatus({ car, needsTopUp }: { car: OwnerCar; needsTopUp: boolean }) {
+  const listing = listingStatuses[fleetStatus(car, needsTopUp)];
   return <span className={`inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${listing.style}`}>
     <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{listing.label}
   </span>;
@@ -77,7 +80,7 @@ function VehicleActions({ car, busy, onEdit, onToggle }: Omit<ListingProps, "car
   </div>;
 }
 
-export function FleetList({ cars, ...actions }: ListingProps) {
+export function FleetList({ cars, needsTopUp, ...actions }: ListingProps & { needsTopUp: boolean }) {
   return <>
     <div className="hidden overflow-hidden rounded-2xl border border-[#dce5f1] bg-white lg:block">
       <table className="w-full table-fixed text-left">
@@ -93,7 +96,7 @@ export function FleetList({ cars, ...actions }: ListingProps) {
                 <span>{car.car_photos.length} {car.car_photos.length === 1 ? "photo" : "photos"}</span><RatingBadge average={car.rating_avg} count={car.rating_count} />
               </div></div>
             </div></td>
-            <td className="px-3 py-3"><ListingStatus car={car} /></td>
+            <td className="px-3 py-3"><ListingStatus car={car} needsTopUp={needsTopUp} /></td>
             <td className="px-3 py-3"><RentalRates car={car} /></td>
             <td className="px-4 py-3"><VehicleActions car={car} {...actions} /></td>
           </tr>)}
@@ -104,7 +107,7 @@ export function FleetList({ cars, ...actions }: ListingProps) {
       {cars.map(car => <li key={car.id} className="rounded-xl border border-[#dce5f1] bg-white p-3">
         <div className="flex items-start gap-3">
           <VehiclePhoto car={car} />
-          <div className="min-w-0 space-y-1"><VehicleName car={car} /><ListingStatus car={car} /></div>
+          <div className="min-w-0 space-y-1"><VehicleName car={car} /><ListingStatus car={car} needsTopUp={needsTopUp} /></div>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#edf2f8] pt-2">
           <RentalRates car={car} compact />
