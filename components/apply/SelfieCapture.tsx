@@ -25,7 +25,8 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
 
   async function openCamera(force=false){
     setPhotoError("");setBlocked(null);
-    if(!force&&isInAppBrowser(navigator.userAgent)){setBlocked("in-app");return;}
+    const standalone=window.matchMedia("(display-mode: standalone)").matches||(navigator as Navigator&{standalone?:boolean}).standalone===true;
+    if(!force&&!standalone&&isInAppBrowser(navigator.userAgent)){setBlocked("in-app");return;}
     const current=++request.current;if(timeout.current)clearTimeout(timeout.current);
     setMode("opening");
     try{
