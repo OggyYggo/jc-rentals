@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
-      ...["/owner/scan", "/staff/scan"].map(source => ({ source, headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] })),
+      ...["/owner/scan", "/staff/scan", "/apply"].map(source => ({ source, headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] })),
       ...["/p/:token", "/account/bookings/:id/pickup/:path*", "/api/pickup/:path*", "/staff/:path*", "/agent/:path*"].map(source => ({
         source,
         headers: [
