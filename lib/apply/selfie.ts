@@ -1,5 +1,5 @@
 export function isInAppBrowser(userAgent: string) {
-  return /FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(userAgent);
+  return /FBAN|FBAV|FB_IAB|Instagram|Messenger|;\s*wv\)|\bwv\b|Version\/4\.0.*Chrome\//i.test(userAgent);
 }
 
 export function hasImageSignature(type: string, bytes: Uint8Array) {

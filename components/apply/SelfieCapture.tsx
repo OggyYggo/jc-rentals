@@ -17,7 +17,7 @@ function Preview({ file, label }: { file: File; label: string }) {
 export function SelfieCapture({ file, onChange, disabled = false }: { file: File | null; onChange: (file: File | null) => void; disabled?: boolean }) {
   const language=useOnboardingLanguage();const copy=selfieCopy[language];
   const dialog=useRef<HTMLDialogElement>(null);const video=useRef<HTMLVideoElement>(null);const fileInput=useRef<HTMLInputElement>(null);const takeButton=useRef<HTMLButtonElement>(null);const stream=useRef<MediaStream|null>(null);const request=useRef(0);const mounted=useRef(true);const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
-  const [mode,setMode]=useState<"opening"|"live"|"check">("opening");const [captured,setCaptured]=useState<File|null>(null);const [blocked,setBlocked]=useState<"camera"|"in-app"|null>(null);const [photoError,setPhotoError]=useState("");
+  const [mode,setMode]=useState<"opening"|"live"|"check">("opening");const [captured,setCaptured]=useState<File|null>(null);const [blocked,setBlocked]=useState<"camera"|"in-app"|"permission"|"busy"|"secure"|null>(null);const [photoError,setPhotoError]=useState("");
   function stopStream(){stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;if(video.current)video.current.srcObject=null;}
   const closeCamera=useCallback(()=>{request.current++;if(timeout.current)clearTimeout(timeout.current);stopStream();if(dialog.current?.open)dialog.current.close();},[]);
   useEffect(()=>{if(mode==="live")takeButton.current?.focus();},[mode]);
@@ -29,7 +29,7 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
     const current=++request.current;if(timeout.current)clearTimeout(timeout.current);
     setMode("opening");
     try{
-      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access requires a supported secure browser.");
+      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){setBlocked("secure");return;}
       const cameraDialog=dialog.current;
       if(!cameraDialog)throw new Error("Camera dialog is unavailable.");
       if(!cameraDialog.open)cameraDialog.showModal();
@@ -45,7 +45,7 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
       if(timeout.current)clearTimeout(timeout.current);
       setMode("live");
     }
-    catch{if(request.current===current){if(timeout.current)clearTimeout(timeout.current);closeCamera();setBlocked("camera");}}
+    catch(error){if(request.current===current){if(timeout.current)clearTimeout(timeout.current);closeCamera();const name=error instanceof DOMException?error.name:"";setBlocked(name==="NotAllowedError"?"permission":name==="NotReadableError"?"busy":name==="SecurityError"?"secure":"camera");}}
   }
   async function resizePhoto(input:Blob){
     const bitmap=await createImageBitmap(input);const scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const context=canvas.getContext("2d");if(!context){bitmap.close();throw new Error("Canvas unavailable");}context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const jpeg=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("JPEG encoding failed")),"image/jpeg",.85));if(jpeg.size>MAX_FILE_BYTES)throw new Error("Photo is larger than 5 MB");const bytes=new Uint8Array(await jpeg.slice(0,12).arrayBuffer());if(!hasImageSignature("image/jpeg",bytes))throw new Error("Invalid JPEG");return new File([jpeg],"selfie-id.jpg",{type:"image/jpeg"});
@@ -54,7 +54,7 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
   async function choosePhonePhoto(selected:File|null){if(!selected)return;setPhotoError("");try{const resized=await resizePhoto(selected);onChange(resized);setBlocked(null);}catch{setPhotoError(copy.photoError);}if(fileInput.current)fileInput.current.value="";}
   function usePhoto(){if(captured){onChange(captured);setCaptured(null);setBlocked(null);closeCamera();}}
   function cancelDialog(){setCaptured(null);closeCamera();}
-  const issue=blocked===null?null:blocked==="in-app"?"in-app":"camera";
+  const issue=blocked;
   return <section id="upload-selfie_id" tabIndex={-1} className="space-y-4 outline-none" aria-labelledby="selfie-title">
     <div className="flex justify-end"><LanguageToggle language={language}/></div>
     <div className="grid gap-4 rounded-2xl border border-[#D6E6F7] bg-[#F3F9FF] p-4 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -67,7 +67,7 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
         <input ref={fileInput} type="file" accept="image/*" capture="user" className="sr-only" aria-label={copy.phoneCamera} disabled={disabled} onChange={event=>void choosePhonePhoto(event.currentTarget.files?.[0]??null)}/>
         <button type="button" disabled={disabled} onClick={()=>fileInput.current?.click()} className="inline-flex min-h-11 items-center px-2 text-base font-semibold text-[#0A47B1] underline">{copy.phoneCamera}</button>
       </>}
-    {issue&&<section role="alert" className="space-y-3 rounded-2xl border border-amber-200 bg-[#FFF8E8] p-4 text-base text-[#0F2342]"><h3 className="font-heading text-lg font-bold text-[#8A5A00]">{copy.blocked}</h3><p>{copy.blockedText}</p><ol className="list-decimal space-y-1 pl-5">{copy.help.map(line=><li key={line}>{line}</li>)}</ol><div className="flex flex-wrap gap-2"><button type="button" disabled={disabled} onClick={()=>void openCamera(true)} className="min-h-11 rounded-full bg-[#0A47B1] px-4 font-semibold text-white">{copy.tryAgain}</button><button type="button" disabled={disabled} onClick={()=>fileInput.current?.click()} className="min-h-11 rounded-full border border-[#0A47B1] px-4 font-semibold text-[#0A47B1]">{copy.phoneCamera}</button></div><p className="text-sm text-[#5B6F89]">{copy.saved}</p></section>}
+    {issue&&<section role="alert" className="space-y-3 rounded-2xl border border-amber-200 bg-[#FFF8E8] p-4 text-base text-[#0F2342]"><h3 className="font-heading text-lg font-bold text-[#8A5A00]">{copy.blocked}</h3><p>{blocked==="permission"?copy.permissionBlocked:blocked==="busy"?copy.busyBlocked:blocked==="secure"||blocked==="in-app"?copy.secureBlocked:copy.blockedText}</p><ol className="list-decimal space-y-1 pl-5">{copy.help.map(line=><li key={line}>{line}</li>)}</ol><div className="flex flex-wrap gap-2"><button type="button" disabled={disabled} onClick={()=>void openCamera(true)} className="min-h-11 rounded-full bg-[#0A47B1] px-4 font-semibold text-white">{copy.tryAgain}</button><button type="button" disabled={disabled} onClick={()=>fileInput.current?.click()} className="min-h-11 rounded-full border border-[#0A47B1] px-4 font-semibold text-[#0A47B1]">{copy.phoneCamera}</button></div><p className="text-sm text-[#5B6F89]">{copy.saved}</p></section>}
     {photoError&&<p role="alert" className="text-sm font-medium text-red-700">{photoError}</p>}
     <p className="text-sm leading-5 text-[#5B6F89]">{copy.note}</p><p className="rounded-xl bg-[#EAF4FF] p-3 text-sm leading-5 text-[#0F2342]">{copy.privacy}</p>
     <dialog ref={dialog} aria-label={copy.overlayTitle} onCancel={event=>{event.preventDefault();cancelDialog();}} onClose={stopStream} className="m-0 h-[100dvh] max-h-none w-screen max-w-none bg-[#06152B] p-0 text-white backdrop:bg-black/80 sm:m-auto sm:h-auto sm:max-h-[94dvh] sm:w-[min(480px,calc(100vw-2rem))] sm:rounded-3xl">
