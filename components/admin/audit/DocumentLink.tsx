@@ -7,7 +7,7 @@ import { toastError } from "@/lib/alerts/toast";
 export function DocumentLink({ entity, id, kind, children, disabled, label }: {
   entity: "customer" | "application";
   id: string;
-  kind: "license" | "id" | "registration";
+  kind: "license" | "id" | "registration" | "selfie";
   children: ReactNode;
   disabled?: boolean;
   label?: string;

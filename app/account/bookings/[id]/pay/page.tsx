@@ -121,6 +121,7 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
       </dl>
       <p className="text-[#5B6F89]">This page updates by itself. Pull down to refresh.</p>
       <Link href={`/account/bookings#trip-${id}`} className="flex min-h-[52px] items-center justify-center rounded-full bg-[#0A47B1] px-4 font-semibold text-white">View my booking</Link>
+      <Link href={`/account/bookings/${id}/messages`} className="flex min-h-11 items-center justify-center font-semibold text-[#0A47B1] underline">Message the owner</Link>
     </section>}
     {confirmed && <>
       <section className={mobileCard}>

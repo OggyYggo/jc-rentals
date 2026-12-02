@@ -8,6 +8,7 @@ import { runWithAlerts } from "@/lib/alerts/run";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Check, ChevronDown, CircleDollarSign, CircleX, LoaderCircle, RotateCcw, Truck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { paymentDate } from "@/lib/payment-format";
@@ -40,11 +41,26 @@ export type OwnerBooking = {
 };
 
 type StatusAction = "confirmed" | "rejected" | "picked_up" | "returned" | "completed";
+const bookingSegments = ["Active", "Upcoming", "Past"] as const;
+type BookingSegment = (typeof bookingSegments)[number];
 
 export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBooking[]; todayManila: string }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<Record<string, string>>({});
+  const [segment, setSegment] = useState<BookingSegment>("Active");
+  const matchesSegment = (booking: OwnerBooking) => {
+    const past = ["returned", "completed", "cancelled", "rejected", "expired"].includes(booking.status);
+    const upcoming = ["pending", "awaiting_payment", "payment_review", "confirmed"].includes(booking.status) && booking.start_date > todayManila;
+    return segment === "Past" ? past : segment === "Upcoming" ? upcoming : !past && !upcoming;
+  };
+  const shownBookings = bookings.filter(matchesSegment);
+  const relativeDay = (date: string) => {
+    const [y, m, d] = date.split("-").map(Number);
+    const [ty, tm, td] = todayManila.split("-").map(Number);
+    const delta = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86_400_000);
+    return delta === 0 ? "Today" : delta > 0 ? `In ${delta} ${delta === 1 ? "day" : "days"}` : `${Math.abs(delta)} ${delta === -1 ? "day" : "days"} ago`;
+  };
 
   function updateStatus(booking: OwnerBooking, nextStatus: StatusAction) {
     const labels = {
@@ -119,13 +135,17 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
 
   if (!bookings.length) return <div className="rounded-xl border border-[#e7ecf3] bg-white px-6 py-16 text-center"><span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#edf2ff] text-[#4c6fc9]"><Check size={20}/></span><h2 className="mt-4 text-sm font-semibold text-[#43536a]">All caught up</h2><p className="mt-1 text-xs text-[#8793a3]">New booking requests will appear here.</p></div>;
 
-  return <div className="space-y-2.5 sm:space-y-4">{bookings.map((booking) => <article id={`trip-${booking.id}`} key={booking.id} className="rounded-xl border border-[#e7ecf3] bg-white shadow-[0_2px_6px_rgba(20,42,78,.025)] sm:p-5">
+  return <div className="space-y-2.5 sm:space-y-4">
+    <div role="group" aria-label="Filter bookings" className="flex flex-wrap gap-2 sm:hidden">{bookingSegments.map(option => <button key={option} type="button" aria-pressed={segment === option} onClick={() => setSegment(option)} className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold ${segment === option ? "border-[#0A47B1] bg-[#0A47B1] text-white" : "border-[#D6E6F7] bg-white text-[#0A3D91]"}`}>{option}</button>)}</div>
+    {!shownBookings.length && <p className="rounded-xl border border-[#D6E6F7] bg-white p-4 text-sm text-[#5B6F89] sm:hidden">No {segment.toLowerCase()} bookings.</p>}
+    {bookings.map((booking) => <article id={`trip-${booking.id}`} key={booking.id} className={`rounded-xl border border-[#e7ecf3] bg-white shadow-[0_2px_6px_rgba(20,42,78,.025)] sm:p-5 ${matchesSegment(booking) ? "" : "hidden sm:block"}`}>
       <div className="sm:hidden">
         <header className="px-3 pt-3">
           <div className="flex items-start justify-between gap-2">
             <h2 className="min-w-0 break-words text-sm font-semibold text-slate-900">{booking.customer?.full_name || "Customer"}</h2>
-            <StatusPill status={booking.status}/>
+            <span className="shrink-0 text-right text-[13px] font-semibold text-[#5B6F89]">{relativeDay(booking.status === "picked_up" ? booking.end_date : booking.start_date)}</span>
           </div>
+          <div className="mt-1 flex flex-wrap gap-1.5"><StatusPill status={booking.status}/>{booking.status === "confirmed" && booking.start_date === todayManila && <StatusChip>Pickup today</StatusChip>}{booking.status === "picked_up" && booking.end_date === todayManila && <StatusChip>Return today</StatusChip>}{booking.status === "picked_up" && <StatusChip>In use</StatusChip>}{booking.status === "confirmed" && booking.start_date !== todayManila && <StatusChip>Confirmed</StatusChip>}</div>
           <p className="mt-0.5 break-words text-xs text-slate-600">{booking.car ? `${booking.car.brand} ${booking.car.model}` : "Vehicle"} · {booking.mode === "self_drive" ? "Self drive" : "With driver"}</p>
           <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
             <p className="text-slate-600">{formatShortDate(booking.start_date)} – {formatShortDate(booking.end_date)}</p>
@@ -155,7 +175,8 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
               <p className="mt-1 break-words">{[booking.pickup_location, booking.pickup_time?.slice(0, 5)].filter(Boolean).join(" · ")}</p>
               {booking.itinerary_notes && <p className="mt-1 whitespace-pre-wrap break-words">{booking.itinerary_notes}</p>}
             </div>}
-            <div className="[&_button]:min-h-11 [&_button]:text-xs [&_select]:min-h-11 [&_select]:text-xs [&:not(:has(button,select))]:hidden">
+            <div className="[&_button]:min-h-11 [&_button]:text-xs [&_select]:min-h-11 [&_select]:text-xs [&:not(:has(a,button,select))]:hidden">
+              <Link href={`/owner/messages/${booking.id}`} className="mb-2 inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Message customer</Link>
               {bookingControls(booking)}
             </div>
           </div>
@@ -164,9 +185,14 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
       <div className="hidden sm:contents"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold text-[#33445b]">{booking.customer?.full_name || "Customer"}</h2><StatusPill status={booking.status}/></div><p className="mt-1 text-[10px] text-[#8b97a8]">{booking.reference} · Request received {new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" }).format(new Date(booking.created_at))}</p><CopyButton value={booking.reference} label="Copy reference" />{pickupLabel(booking)}</div><div className="text-left sm:text-right"><p className="text-[9px] text-[#8b97a8]">Booking total</p><p className="mt-0.5 text-sm font-semibold text-[#33445b]">{formatPeso(Number(booking.total_price))}</p><p className="text-[9px] text-[#8793a3]">Net {formatPeso(Number(booking.owner_earnings))}</p></div></div>
       <div className="mt-4 grid gap-4 border-t border-[#edf0f4] pt-4 sm:grid-cols-3"><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Vehicle</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{booking.car ? `${booking.car.brand} ${booking.car.model}` : "Vehicle"}</p><p className="mt-0.5 text-[9px] text-[#8995a6]">{booking.car?.plate_number || (booking.mode === "self_drive" ? "Self drive" : "With driver")}</p></div><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Rental dates</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{formatShortDate(booking.start_date)}</p><p className="mt-0.5 text-[9px] text-[#8995a6]">through {formatShortDate(booking.end_date)}</p></div><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Customer contact</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{booking.customer?.phone || "No phone on profile"}</p><p className="mt-0.5 text-[9px] text-[#8995a6] capitalize">Payment {booking.payment}</p></div></div>
       {(booking.pickup_location || booking.pickup_time || booking.itinerary_notes) && <div className="mt-3 rounded-lg bg-[#f8faff] px-3.5 py-3"><p className="text-[9px] font-semibold uppercase tracking-wide text-[#8390a3]">Pickup and itinerary</p><p className="mt-1 text-[10px] text-[#4c5c72]">{[booking.pickup_location, booking.pickup_time ? `Pickup ${booking.pickup_time.slice(0, 5)}` : null].filter(Boolean).join(" · ") || "No pickup details"}</p>{booking.itinerary_notes && <p className="mt-1 whitespace-pre-wrap text-[10px] leading-4 text-[#6c7a8e]">{booking.itinerary_notes}</p>}</div>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] pt-3">{bookingControls(booking)}<p className="text-[9px] text-[#98a2b0]">Platform fee {formatPeso(Number(booking.commission_amount))}</p></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] pt-3"><div className="flex flex-wrap items-center gap-2"><Link href={`/owner/messages/${booking.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Message customer</Link>{bookingControls(booking)}</div><p className="text-[9px] text-[#98a2b0]">Platform fee {formatPeso(Number(booking.commission_amount))}</p></div>
       </div>
-    </article>)}</div>;
+    </article>)}
+  </div>;
+}
+
+function StatusChip({ children }: { children: ReactNode }) {
+  return <span className="inline-flex min-h-7 max-w-full items-center rounded-full bg-[#EAF4FF] px-2.5 py-1 text-[13px] font-semibold leading-4 text-[#0A3D91]">{children}</span>;
 }
 
 function ActionButton({ children, onClick, disabled, tone }: { children: ReactNode; onClick: () => void; disabled: boolean; tone: "blue" | "red" | "green" }) {

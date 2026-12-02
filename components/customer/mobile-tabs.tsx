@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, CalendarDays, House, UserRound } from "lucide-react";
+import { Bell, CalendarDays, House, UserRound, MessageCircle } from "lucide-react";
 import { Suspense } from "react";
 import { usePageRefresh } from "@/components/layout/PageHeader";
 import { useStandalone } from "@/components/layout/PullToRefresh";
@@ -10,6 +10,7 @@ import { useStandalone } from "@/components/layout/PullToRefresh";
 const tabs = [
   { href: "/account", label: "Home", Icon: House },
   { href: "/account/bookings", label: "Trips", Icon: CalendarDays },
+  { href: "/account/messages", label: "Messages", Icon: MessageCircle },
   { href: "/notifications", label: "Alerts", Icon: Bell },
   { href: "/account/profile", label: "Profile", Icon: UserRound },
 ];
@@ -24,7 +25,7 @@ function TabBar({ trips, unread }: { trips?: number; unread?: number }) {
       (path === "/account/bookings" && search.has("review"))) return null;
 
   return <nav data-customer-tabs aria-label="Customer dashboard" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E3EEF9] bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-body md:hidden print:hidden">
-    <div className="mx-auto grid max-w-xl grid-cols-4">
+    <div className="mx-auto grid max-w-xl grid-cols-5">
       {tabs.map(({ href, label, Icon }) => {
         const active = path === href;
         const count = href === "/account/bookings" ? trips : href === "/notifications" ? unread : undefined;

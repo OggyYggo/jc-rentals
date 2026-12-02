@@ -100,6 +100,7 @@ export default async function AdminOverviewPage() {
     </section>
     <Link href="/admin/settings#email-alerts" className="mt-5 inline-block rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">Email alerts · {emailStatus}</Link>
     {!reports.error && <Link href="/admin/reviews" className="ml-2 mt-5 inline-block rounded-md border bg-white px-3 py-2 text-xs font-medium">Reviews waiting · {reports.count ?? 0} open reports</Link>}
+    <Link href="/admin/reported-messages" className="ml-2 mt-5 inline-block rounded-md border bg-white px-3 py-2 text-xs font-medium">Reported booking messages</Link>
     {!payments.error && !disputes.error && !overdueRefunds.error && <Link href="/admin/payments" className="mt-4 block rounded-xl border bg-white p-4 text-sm font-semibold">Payments waiting · {payments.count ?? 0} · Disputes open · {disputes.count ?? 0} · Refunds overdue · {overdueRefunds.count ?? 0}</Link>}
     {pickup.data && <section className="mt-4 rounded-xl border bg-white p-4 text-sm">
       <h2 className="font-semibold">Pickup activity · Last 30 days</h2>

@@ -12,6 +12,7 @@ const entityLabels: Partial<Record<Entity, string>> = {
 export const entityLabel = (entity: Entity) => entityLabels[entity] ?? humanize(entity);
 export function actionLabel(action: string) {
   if (action === "topup.gateway_paid") return "Online top-up paid";
+  if (action === "message.admin_viewed") return "Admin viewed reported booking messages";
   const agentActions: Record<string,string> = {
     "agent.invited": "Agent invited", "agent.invite_resent": "Agent invite resent", "agent.accepted": "Agent invitation accepted",
     "agent.removed": "Agent removed", "agent.cap_changed": "Agent cap changed", "agent.markup_set": "Agent markup set",
@@ -21,6 +22,8 @@ export function actionLabel(action: string) {
   if (action === "owner.contact_updated") return "Owner updated contact details";
   if (action === "owner.safety_deposit_setting") return "Safety deposit setting";
   if (action === "application.approved_missing_documents") return "Approved with missing documents";
+  if (action === "application.selfie_viewed") return "Admin viewed application selfie";
+  if (action === "application.selfie_deleted") return "Application selfie deleted";
   if (action === "document.viewed") return "Document viewed";
   if (action === "audit.exported") return "Audit log exported";
   const [entity, change] = action.split(".");

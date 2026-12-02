@@ -17,6 +17,8 @@ type Props = {
   setEmail: (value: string) => void;
   name: string;
   setName: (value: string) => void;
+  phone: string;
+  setPhone: (value: string) => void;
   lockedEmail?: boolean;
   agreed: boolean;
   setAgreed: (value: boolean) => void;
@@ -24,9 +26,9 @@ type Props = {
   onBusy: (busy: boolean) => void;
 };
 
-type CodeError = "badEmail" | "acceptTerms" | "tooMany" | "captcha" | "noAccount" | "emailUnavailable" | "unavailable" | "expiredCode" | "wrongCode";
+type CodeError = "badEmail" | "badPhone" | "acceptTerms" | "tooMany" | "captcha" | "noAccount" | "emailUnavailable" | "unavailable" | "expiredCode" | "wrongCode";
 
-export function EmailCodeForm({ language, configured, signup, email, setEmail, name, setName, lockedEmail, agreed, setAgreed, onVerified, onBusy }: Props) {
+export function EmailCodeForm({ language, configured, signup, email, setEmail, name, setName, phone, setPhone, lockedEmail, agreed, setAgreed, onVerified, onBusy }: Props) {
   const copy = authCopy[language];
   const id = useId();
   const [sentTo, setSentTo] = useState("");
@@ -67,6 +69,8 @@ export function EmailCodeForm({ language, configured, signup, email, setEmail, n
     const address = (sentTo || email).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return setError("badEmail");
     if (signup && (!agreed || !name.trim())) return setError("acceptTerms");
+    const normalizedPhone = phone.replace(/[\s()-]/g, "");
+    if (signup && !/^(?:\+63|63|0)9\d{9}$/.test(normalizedPhone)) return setError("badPhone");
     setError(undefined);
     toggleBusy(true);
     try {
@@ -76,7 +80,7 @@ export function EmailCodeForm({ language, configured, signup, email, setEmail, n
         options: {
           shouldCreateUser: signup,
           captchaToken: captcha || undefined,
-          ...(signup ? { data: { full_name: name.trim() } } : {}),
+          ...(signup ? { data: { full_name: name.trim(), phone: normalizedPhone } } : {}),
         },
       });
       if (authError) {
@@ -123,21 +127,22 @@ export function EmailCodeForm({ language, configured, signup, email, setEmail, n
 
   const status = <>
     {offline && <p role="status" className={authAlert}>{copy.offline}</p>}
-    {error && <p role="alert" className={authAlert}>{copy[error]}</p>}
+    {error && <p role="alert" className={authAlert}>{error === "badPhone" ? "Enter a valid Philippine mobile number, like 09XX XXX XXXX." : copy[error]}</p>}
   </>;
   const securityCheck = configured && captchaEnabled && <TurnstileBox ref={turnstile} id={`otp-captcha-${id}`} onTokenChange={setCaptcha} disabled={busy} />;
   const actions = "bg-white py-2 pb-[max(8px,env(safe-area-inset-bottom))] sm:static [@media(min-height:600px)]:sticky bottom-0 group-has-[input:focus]:static";
   if (!sentTo) return <form className="group space-y-4" onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={busy}>
     <h1 className={authTitle}>{copy.codeTitle}</h1>
-    <p>{copy.codeSubtitle}</p>
+    <p>{signup ? copy.signupCodeSubtitle : copy.codeSubtitle}</p>
     {status}
     {signup && <label className="block font-semibold">{copy.name}<input className={authInput} value={name} onChange={event => setName(event.target.value)} required maxLength={100} autoComplete="name" disabled={busy} /></label>}
+    {signup && <label className="block font-semibold">{copy.mobile}<input className={authInput} type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" value={phone} onChange={event => setPhone(event.target.value)} required maxLength={20} disabled={busy} /></label>}
     <label className="block font-semibold">{copy.email}<input className={authInput} type="email" required autoComplete="email" maxLength={254} readOnly={lockedEmail} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
     {signup && <AuthTerms language={language} agreed={agreed} onChange={setAgreed} />}
     {securityCheck}
     <div className={actions}>
       <button className={authButton} disabled={!canSend}>{busy && <AuthSpinner />}{offline ? copy.needsInternet : busy ? copy.busy : copy.sendCode}</button>
-      <p className="pt-2 text-center text-[#5B6F89]">{copy.neverShare}</p>
+      <p className="pt-2 text-center text-[#5B6F89]">{signup ? copy.signupDocumentNote : copy.neverShare}</p>
     </div>
   </form>;
 

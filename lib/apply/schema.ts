@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_CAR_YEAR } from "@/lib/apply/constants";
+import { DOC_TYPES, IMAGE_TYPES, MAX_CAR_YEAR, MAX_FILE_BYTES, UPLOADS, type UploadKind } from "@/lib/apply/constants";
 
 const phone = z.string().transform((v) => v.replace(/[\s-]/g, "")).pipe(z.string().regex(/^(\+63|63|0)9\d{9}$/, "Enter a valid mobile number, like 09XX XXX XXXX."));
 
@@ -41,6 +41,14 @@ export const applicationSchema = z.object({
   if (v.offers_with_driver && !v.daily_rate_with_driver) ctx.addIssue({ code: "custom", path: ["daily_rate_with_driver"], message: "Enter a daily rate." });
 });
 export type ApplicationInput = z.input<typeof applicationSchema>;
+const uploadMetaSchema=z.object({kind:z.enum(UPLOADS),name:z.string().min(1).max(255),type:z.string(),size:z.number().int().positive().max(MAX_FILE_BYTES),path:z.string().optional()});
+export const applicationUploadsSchema=z.array(uploadMetaSchema).min(1).max(13).superRefine((files,ctx)=>{
+  const count=(kind:UploadKind)=>files.filter(file=>file.kind===kind).length;
+  if(count("selfie_id")!==1)ctx.addIssue({code:"custom",message:"Add exactly one selfie with your ID."});
+  if(count("car_photos")>8)ctx.addIssue({code:"custom",message:"Choose no more than 8 vehicle photos."});
+  for(const kind of ["orcr","license","valid_id","payment_qr"] as const)if(count(kind)>1)ctx.addIssue({code:"custom",message:`Choose no more than one ${kind} file.`});
+  for(const file of files){const allowed=file.kind==="orcr"||file.kind==="license"||file.kind==="valid_id"?DOC_TYPES:IMAGE_TYPES;const error=checkFile(file,allowed);if(error)ctx.addIssue({code:"custom",message:error});}
+});
 export function checkFile(file: Pick<File, "name" | "type" | "size">, allowed: readonly string[]) {
   const ext = file.name.split(".").pop()?.toLowerCase();
   const extensionTypes: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };

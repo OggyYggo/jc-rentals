@@ -1,0 +1,28 @@
+export const selfieCopy = {
+  en: {
+    title: "Take a selfie with your ID", intro: "Hold your valid ID next to your face. We must be able to read your name.",
+    goodLight: "Good light, no dark shadows", inView: "Your face and the ID are both in view", readable: "The name on the ID is easy to read",
+    open: "Open camera", added: "Photo added", retake: "Retake", send: "Use this photo", check: "Can you see your face and read the name on your ID?",
+    note: "Car photos, license, registration and payment QR can be added later from your dashboard.",
+    privacy: "Only our team can see your photo. It is stored privately and deleted after we decide.",
+    blocked: "We can’t open the camera here", blockedText: "Camera access is blocked, or this app does not allow it.",
+    help: ["Tap Try again and choose Allow for the camera.", "Opened from Messenger or Facebook? Tap the menu and choose Open in browser.", "Or use your phone’s camera below."],
+    tryAgain: "Try again", phoneCamera: "Use my phone camera", saved: "Your other answers are saved. You will not lose them.",
+    cancel: "Cancel", overlayTitle: "Selfie with ID", hint: "Face in the oval. Hold your ID in the box.", take: "Take photo", loading: "Starting camera…",
+    terms: "I agree to the Terms and Privacy notice.", termsError: "Please agree to continue.", optional: "Add documents now", optionalHelp: "These are optional and can also be added later from your dashboard.",
+    photoError: "We couldn’t use that photo. Choose a JPG, PNG or WebP image and try again.", cameraTip: "Allow camera access, or use your phone camera instead.",
+  },
+  ceb: {
+    title: "Pag-selfie uban sa imong ID", intro: "Ibutang ang imong balidong ID tupad sa imong nawong. Kinahanglan mabasa namo ang imong ngalan.",
+    goodLight: "Hayag nga lugar, walay ngitngit nga anino", inView: "Makita ang imong nawong ug ang ID", readable: "Mabasa ang ngalan sa ID",
+    open: "Ablihi ang camera", added: "Nadugang ang litrato", retake: "Usba og kuha", send: "Gamita kini nga litrato", check: "Makita ba nimo ang imong nawong ug mabasa ang ngalan sa ID?",
+    note: "Mahimo nimong idugang unya ang litrato sa sakyanan, lisensya, rehistro ug payment QR sa dashboard.",
+    privacy: "Ang among team ra ang makakita sa imong litrato. Pribado kini ug tangtangon human sa among desisyon.",
+    blocked: "Dili maablihan ang camera dinhi", blockedText: "Gibabagan ang camera o dili kini tugotan niining app.",
+    help: ["Pislita ang Sulayi pag-usab ug tugoti ang camera.", "Gikan ba ka sa Messenger o Facebook? Ablihi ang menu ug pilia ang Open in browser.", "O gamita ang camera sa imong phone sa ubos."],
+    tryAgain: "Sulayi pag-usab", phoneCamera: "Gamita ang camera sa akong phone", saved: "Nasave ang imong ubang tubag. Dili kini mawala.",
+    cancel: "Kanselahon", overlayTitle: "Selfie uban sa ID", hint: "Ibutang ang nawong sa oval ug ang ID sa kahon.", take: "Kuhaa ang litrato", loading: "Giandam ang camera…",
+    terms: "Mouyon ko sa Terms ug Privacy notice.", termsError: "Palihog dawata una.", optional: "Dugang dokumento karon", optionalHelp: "Opsyonal kini ug mahimo usab idugang unya sa imong dashboard.",
+    photoError: "Dili magamit ang litrato. Pagpili og JPG, PNG o WebP ug sulayi pag-usab.", cameraTip: "Tugoti ang camera o gamita ang camera sa imong phone.",
+  },
+} as const;

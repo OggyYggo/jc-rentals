@@ -41,6 +41,7 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
   const [enteredEmail, setEmail] = useState("");
   const email = invitedAccount?.email ?? enteredEmail;
   const [name, setName] = useState(invitedAccount?.name ?? "");
+  const [phone, setPhone] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -77,6 +78,12 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
     const destination = signup ? "/account/welcome" : accountReturnPath(next);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if (signup && phone.trim()) {
+      const normalized = phone.replace(/[\s()-]/g, "");
+      if (/^(?:\+63|63|0)9\d{9}$/.test(normalized) && user) {
+        await supabase.from("profiles").update({ phone: normalized }).eq("id", user.id);
+      }
+    }
     if (user) {
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
       if (profile?.role === "owner") {
@@ -112,6 +119,7 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
     if (signup && failures.length) return setError(failures[0]);
     if (signup && password !== confirm) return setError("mismatch");
     if (signup && (!agreed || !name.trim())) return setError("acceptTerms");
+    if (signup && !/^(?:\+63|63|0)9\d{9}$/.test(phone.replace(/[\s()-]/g, ""))) return setError("acceptTerms");
     inFlight.current = true;
     setBusy(true);
     try {
@@ -128,7 +136,7 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
       } else if (signup) {
         const { data, error: cause } = await supabase.auth.signUp({
           email: address, password, options: {
-            data: { full_name: name.trim() }, captchaToken: captcha || undefined,
+          data: { full_name: name.trim(), phone: phone.replace(/[\s()-]/g, "") }, captchaToken: captcha || undefined,
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${signupNext}`,
           },
         });
@@ -227,11 +235,12 @@ export function AuthForm({ mode, configured, next = defaultCustomerDestination, 
       {owner && <Link href="/owner" className={authLink}>{copy.ownerContinue}</Link>}
     </>}
     {method === "code" && <EmailCodeForm language={language} configured={configured} signup={signup} email={email} setEmail={setEmail}
-      name={name} setName={setName} lockedEmail={Boolean(invitedAccount)} agreed={agreed} setAgreed={setAgreed} onVerified={finishSignIn} onBusy={setBusy} />}
+      name={name} setName={setName} phone={phone} setPhone={setPhone} lockedEmail={Boolean(invitedAccount)} agreed={agreed} setAgreed={setAgreed} onVerified={finishSignIn} onBusy={setBusy} />}
     {method === "password" && (owner ? <PasswordUpdateForm mode="owner" embedded /> : <>
       <h1 className={authTitle}>{signup ? copy.create : copy.welcomeBack}</h1>
       <form className="space-y-4" onSubmit={submit} aria-busy={busy}>
         {signup && <label className="block font-semibold">{copy.name}<input required maxLength={100} autoComplete="name" value={name} onChange={event => setName(event.target.value)} className={authInput} disabled={busy} /></label>}
+        {signup && <label className="block font-semibold">{copy.mobile}<input required type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" value={phone} onChange={event => setPhone(event.target.value)} className={authInput} disabled={busy} /></label>}
         <label className="block font-semibold">{copy.email}<input required maxLength={254} type="email" autoComplete="email" readOnly={Boolean(invitedAccount)} value={email} onChange={event => setEmail(event.target.value)} className={authInput} disabled={busy} /></label>
         {!forgot && <PasswordField label={signup ? copy.makePassword : copy.password} value={password} onChange={setPassword} current={!signup}
           failures={signup ? failures : undefined} identity={identity} onSuggestion={setConfirm} disabled={busy} />}

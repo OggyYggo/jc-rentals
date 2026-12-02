@@ -3,7 +3,7 @@
 import { downPaymentNotificationCopy } from "@/lib/notifications/payment-copy";
 
 import Link from "next/link";
-import { Bell, CircleCheck, Clock3, Settings, ShieldCheck, Star } from "lucide-react";
+import { Bell, CircleCheck, Clock3, MessageCircle, Settings, ShieldCheck, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dashboardCard, dashboardFocus } from "@/components/customer/trip-card";
@@ -18,6 +18,7 @@ const relative = new Intl.RelativeTimeFormat("en-PH", { numeric: "auto", style: 
 
 function alertIcon(type: string) {
   if (["payment_verified", "booking_confirmed", "booking_payment_confirmation"].includes(type)) return { Icon: CircleCheck, color: "bg-[#E3F7EA] text-[#12703A]" };
+  if (/message/.test(type)) return { Icon: MessageCircle, color: "bg-[#EAF4FF] text-[#0A3D91]" };
   if (type.includes("review") && !type.includes("payment")) return { Icon: Star, color: "bg-[#FFF2D6] text-[#8A5A00]" };
   if (/document|verification/.test(type)) return { Icon: ShieldCheck, color: "bg-[#EAF4FF] text-[#0A3D91]" };
   if (/payment|reminder/.test(type)) return { Icon: Clock3, color: "bg-[#FFF2D6] text-[#8A5A00]" };

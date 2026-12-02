@@ -14,7 +14,7 @@ export default async function AgentHome() {
   const month = manilaMonth(new Date());
   const monthly = agentEarnings(rows.filter(row => row.earned_at && manilaMonth(new Date(row.earned_at)) === month));
   return <>
-    <header><p className="font-semibold text-[#0A47B1]">Agent for {membership.business}</p><h1 className="mt-1 break-words font-heading text-3xl font-bold">Hi, {membership.name}</h1></header>
+    <header><p className="font-semibold text-[#0A47B1]">Agent for {membership.business}</p><h1 className="mt-1 break-words font-heading text-3xl font-bold">Hi, {membership.name}</h1><Link href="/agent/messages" className={`${staffAction} mt-3 inline-flex`}>Booking messages</Link></header>
     <section className="rounded-2xl bg-[#0A47B1] p-5 text-white">
       <h2 className="font-semibold">The owner owes you</h2>
       <p className="mt-1 break-words font-heading text-4xl font-bold">{paymentPeso(owed)}</p>

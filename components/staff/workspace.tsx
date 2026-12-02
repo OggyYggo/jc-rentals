@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { CalendarDays, ScanLine, UserRound } from "lucide-react";
+import { CalendarDays, ScanLine, UserRound, MessageCircle } from "lucide-react";
 import { staffContext, type StaffBusiness, type StaffToday } from "@/lib/staff/context";
 import { SignOutForm } from "@/components/notifications/sign-out-form";
 import { StaffLoadError } from "./load-error";
 import { staffAction, staffCard, staffPrimary } from "./shared";
+import { MessagesInbox, type MessageInboxRow } from "@/components/messages/messages-inbox";
 
-type View = "home" | "scan" | "today" | "account";
+type View = "home" | "scan" | "today" | "account" | "messages";
 export function staffHref(path: string, owner?: string) {
   return owner ? `${path}?business=${encodeURIComponent(owner)}` : path;
 }
@@ -13,6 +14,7 @@ export function staffHref(path: string, owner?: string) {
 const tabs = [
   { path: "/staff/scan", key: "scan", label: "Scan", icon: ScanLine },
   { path: "/staff/today", key: "today", label: "Today", icon: CalendarDays },
+  { path: "/staff/messages", key: "messages", label: "Messages", icon: MessageCircle },
   { path: "/staff/account", key: "account", label: "Account", icon: UserRound },
 ] as const;
 
@@ -25,6 +27,7 @@ export async function StaffWorkspace({ view, requested, scanner }: {
   const available = Boolean(business?.enabled);
   const today = available && (view === "home" || view === "today")
     ? await db.rpc("staff_today_handovers",{ p_owner:business.owner_id }).overrideTypes<StaffToday[], { merge: false }>() : null;
+  const inbox = view === "messages" ? await db.rpc("my_booking_message_inbox") : null;
   const rows = Array.isArray(today?.data) ? today.data : [];
   return <main className="mx-auto min-h-[75dvh] w-full max-w-2xl space-y-4 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] font-body text-[#0F2342]">
     <header className="space-y-2">
@@ -48,6 +51,7 @@ export async function StaffWorkspace({ view, requested, scanner }: {
         <Link className={`${staffPrimary} gap-2`} href={staffHref("/staff/scan",business.owner_id)}><ScanLine size={18} aria-hidden />Open scanner</Link>
       </section>}
       {view === "scan" && scanner?.(business)}
+      {view === "messages" && <MessagesInbox rows={(inbox?.data??[]) as MessageInboxRow[]} basePath="/staff/messages"/>}
       {today && (today.error ? <StaffLoadError message="Could not load today’s handovers." /> : <section className={staffCard}>
         <h2 className="font-heading font-bold">Today</h2>
         <p className="mt-1 text-[#5B6F89]">{rows.filter(row => row.kind === "pickup").length} pickups · {rows.filter(row => row.kind === "return").length} returns · Manila time</p>
@@ -66,7 +70,7 @@ export async function StaffWorkspace({ view, requested, scanner }: {
       </section>}
     </>}
     <nav aria-label="Staff navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#D6E6F7] bg-white pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid max-w-2xl grid-cols-3">{tabs.map(({path,key,label,icon:Icon}) => <Link key={key}
+      <div className="mx-auto grid max-w-2xl grid-cols-4">{tabs.map(({path,key,label,icon:Icon}) => <Link key={key}
         href={staffHref(path,business?.owner_id)} aria-current={view === key ? "page" : undefined}
         className="flex min-h-14 flex-col items-center justify-center gap-1 text-[13px] font-semibold text-[#0A47B1] aria-[current=page]:bg-[#EAF4FF] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0A47B1]">
         <Icon size={19} aria-hidden />{label}

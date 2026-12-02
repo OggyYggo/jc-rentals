@@ -134,6 +134,7 @@ export function BookingList({ bookings, now, supportDays, reviewTarget, showFilt
           {booking.reviewable && (booking.status === "completed" || !showFilters) && <button type="button" className={actionClass} onClick={openReview}>Rate trip →</button>}
           {!showFilters && booking.editable && <button type="button" className={actionClass} onClick={openReview}>Edit review</button>}
         </div>
+        {detail && booking.status === "confirmed" && <section className="rounded-xl border border-[#D6E6F7] bg-[#F3F9FF] p-3"><h4 className="text-sm font-semibold">At pickup, bring</h4><ul className="mt-1 space-y-1 text-[13px] text-[#5B6F89]">{booking.mode === "self_drive" && <li>Your original driver license</li>}<li>One valid government ID</li></ul></section>}
         {detail && cancelAllowed && <div className="space-y-2 border-t border-[#E3EEF9] pt-2">
           <BookingCancellationPolicy booking={booking} now={now}/>
           <button type="button" className={actionClass} disabled={cancellingId === booking.id} onClick={() => cancelBooking(booking)}>Cancel booking</button>
@@ -164,6 +165,7 @@ export function BookingList({ bookings, now, supportDays, reviewTarget, showFilt
           Pickup pass
         </Link>
       </div>}
+      <div className="border-t px-4 py-2"><Link href={`/account/bookings/${booking.id}/messages`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-800 underline"><span>Message the owner</span></Link></div>
       {(booking.refund || !["pending", "rejected"].includes(booking.status)) && <div className="border-t px-4 py-3">
         <Link href={`/account/bookings/${booking.id}/pay`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-800 underline">
           {booking.status === "awaiting_payment" ? "Pay or upload proof" : "View payment details"}

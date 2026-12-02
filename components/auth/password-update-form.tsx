@@ -13,7 +13,7 @@ import { LanguageToggle, useOnboardingLanguage } from "@/components/onboarding/s
 import { AuthHelp, AuthSpinner, SlowAuthStatus, authAlert, authButton, authCard, authLink, authTitle } from "./shared";
 import { useConnectionStatus } from "@/lib/connection/provider";
 
-export function PasswordUpdateForm({ mode, embedded, hasPassword }: { mode: "owner" | "owner-profile" | "reset"; embedded?: boolean; hasPassword?: boolean }) {
+export function PasswordUpdateForm({ mode, embedded, hasPassword }: { mode: "owner" | "owner-profile" | "customer-profile" | "reset"; embedded?: boolean; hasPassword?: boolean }) {
   const router = useRouter();
   const language = useOnboardingLanguage();
   const copy = authCopy[language];
@@ -21,7 +21,9 @@ export function PasswordUpdateForm({ mode, embedded, hasPassword }: { mode: "own
   const [identity, setIdentity] = useState<PasswordIdentity>();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const title = mode === "owner-profile"
+  const title = mode === "customer-profile"
+    ? language === "ceb" ? "Dugang o usba ang password" : "Add or change a password"
+    : mode === "owner-profile"
     ? hasPassword === false ? copy.makePassword : language === "ceb" ? "Usba ang password" : "Change password"
     : mode === "owner" ? copy.makePassword : copy.newPassword;
   const failures = validatePassword(password, identity);
@@ -71,6 +73,8 @@ export function PasswordUpdateForm({ mode, embedded, hasPassword }: { mode: "own
       router.refresh();
     } else if (mode === "owner-profile") {
       void toastSuccess(language === "en" ? "Password changed" : copy.saved);
+    } else if (mode === "customer-profile") {
+      void toastSuccess(language === "en" ? "Password saved" : copy.saved);
     } else {
       window.setTimeout(() => router.replace("/login?password=updated"), 900);
     }

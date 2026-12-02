@@ -51,9 +51,10 @@ export function PickupCheck({ lookup, credential, admin = false, onCancel, staff
   const isReturn = lookup.stage === "return";
   const balance = Number(lookup.balance_at_pickup);
   const due = !isReturn && balance > 0;
+  const requiresDocumentCheck = !isReturn && lookup.mode === "self_drive";
   const needsReason = !staff && !isReturn && (admin || lookup.result === "NOT_TODAY");
   const blocked = !isReturn && !admin && ((lookup.docs_required && !lookup.documents_verified) || (staff && lookup.result === "NOT_TODAY"));
-  const canSubmit = isReturn ? !admin : !blocked && idChecked && (!due || (received && method !== "")) && (!needsReason || reason.trim().length >= 5);
+  const canSubmit = isReturn ? !admin : !blocked && (!requiresDocumentCheck || idChecked) && (!due || (received && method !== "")) && (!needsReason || reason.trim().length >= 5);
 
   if (completedAt && !isReturn && !admin) {
     const initials = lookup.customer_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
@@ -198,7 +199,7 @@ export function PickupCheck({ lookup, credential, admin = false, onCancel, staff
       <div><dt className="text-slate-600">Booking</dt><dd className="break-words">{lookup.reference} · {lookup.mode === "self_drive" ? "Self-drive" : "With driver"}</dd></div>
       {lookup.mode === "self_drive" && lookup.deposit_amount > 0 && <div><dt className="text-slate-600">{isReturn ? "Safety deposit held" : "Safety deposit to collect"}</dt><dd>{paymentPeso(lookup.deposit_amount)}</dd></div>}
     </dl>
-    {!isReturn && staff && <p className="rounded-xl border bg-white p-3 text-sm font-semibold">{lookup.documents_verified ? "Documents verified" : "Documents unverified"}</p>}
+    {!isReturn && staff && <p className="rounded-xl border bg-white p-3 text-sm font-semibold">Pickup check is recorded for this booking.</p>}
     {!isReturn && !staff && <dl className="grid grid-cols-2 gap-2 rounded-xl border bg-white p-4 text-sm">
       {[["Down payment", "Paid"], ["License", lookup.license_ok ? "Verified" : "Unverified"],
         ["Government ID", lookup.id_ok ? "Verified" : "Unverified"], ["Pickup date", lookup.pickup_today ? "Today" : lookup.start_date]].map(([label,value]) =>
@@ -213,9 +214,9 @@ export function PickupCheck({ lookup, credential, admin = false, onCancel, staff
         </select></label>
         <label className="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" checked={received} onChange={event => setReceived(event.target.checked)} /> I received {paymentPeso(balance)}</label>
       </fieldset>}
-      {!isReturn && <label className="flex min-h-11 items-center gap-2 rounded-xl border bg-white p-3 text-sm">
+      {requiresDocumentCheck && <label className="flex min-h-11 items-center gap-2 rounded-xl border bg-white p-3 text-sm">
         <input type="checkbox" checked={idChecked} onChange={event => setIdChecked(event.target.checked)} />
-        I checked the customer’s ID matches this booking
+        I have seen the customer’s original driver license and ID, and they match the name on this booking.
       </label>}
       {(needsReason || isReturn) && <label className="block text-sm font-medium">
         {isReturn ? "Return notes (optional)" : admin ? "Admin override reason" : "Reason for the agreed early or late handover"}

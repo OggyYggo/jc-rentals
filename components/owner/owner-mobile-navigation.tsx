@@ -3,7 +3,7 @@
 import { SignOutForm } from "@/components/notifications/sign-out-form";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { BadgeDollarSign, CalendarDays, CalendarRange, CarFront, CircleDollarSign, CircleHelp, Ellipsis, Home, LogOut, Megaphone, ScanLine, Star, WalletCards, X, type LucideIcon } from "lucide-react";
+import { BadgeDollarSign, CalendarDays, CalendarRange, CarFront, CircleDollarSign, CircleHelp, Ellipsis, Home, LogOut, Megaphone, ScanLine, Star, WalletCards, X, MessageCircle, type LucideIcon } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { ScanPickupLink } from "@/components/pickup/ScanPickupLink";
 import { ownerInitials } from "./ui";
@@ -12,17 +12,18 @@ import { onboardingCopy } from "@/lib/onboarding/content";
 
 const groups = [
   { label: "Operations", links: [
+    { href: "/owner/messages", label: "Messages", icon: MessageCircle },
     { href: "/owner/calendar", label: "Calendar", icon: CalendarRange },
     { href: "/owner/cars", label: "My vehicles", icon: CarFront },
     { href: "/owner/reviews", label: "Reviews", icon: Star },
-    { href: "/owner/promote", label: "Promote", icon: Megaphone },
-    { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
     { href: "/owner/agents", label: "Agents", icon: UsersRound },
+    { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
+    { href: "/owner/promote", label: "Promote", icon: Megaphone },
   ] },
   { label: "Money", links: [
     { href: "/owner/credits", label: "Credits", icon: WalletCards },
-    { href: "/owner/earnings", label: "Earnings", icon: CircleDollarSign },
     { href: "/owner/payment-settings", label: "Payment settings", icon: WalletCards },
+    { href: "/owner/earnings", label: "Earnings", icon: CircleDollarSign },
     { href: "/owner/deposits", label: "Deposits", icon: BadgeDollarSign },
     { href: "/owner/plan", label: "Plans and pricing", icon: BadgeDollarSign },
   ] },
@@ -64,8 +65,8 @@ function TabLink({ href, label, icon: Icon, active, count, badgeLabel }: {
   </Link>;
 }
 
-export function OwnerMobileNavigation({ pathname, businessName, email, bookingRequests, pendingBookings, unansweredReviews }: {
-  pathname: string; businessName: string; email: string; bookingRequests: number; pendingBookings: number; unansweredReviews: number;
+export function OwnerMobileNavigation({ pathname, businessName, email, bookingRequests, pendingBookings, unansweredReviews, unreadMessages }: {
+  pathname: string; businessName: string; email: string; bookingRequests: number; pendingBookings: number; unansweredReviews: number; unreadMessages: number;
 }) {
   const [open, setOpen] = useState(false);
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, serverDesktop);
@@ -110,6 +111,7 @@ export function OwnerMobileNavigation({ pathname, businessName, email, bookingRe
               return <Link key={href} href={href} aria-current={active ? "page" : undefined} onNavigate={() => setOpen(false)}
                 className={`${menuItem} ${active ? activeStyle : ""}`}><Icon size={18} aria-hidden="true" />{label}
                 {href === "/owner/reviews" && <CountBadge count={unansweredReviews} label={unansweredReviews === 1 ? "review to reply to" : "reviews to reply to"} className="ml-auto" />}
+                {href === "/owner/messages" && <CountBadge count={unreadMessages} label={unreadMessages === 1 ? "unread message" : "unread messages"} className="ml-auto" />}
               </Link>;
             })}
           </section>)}

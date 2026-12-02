@@ -17,6 +17,7 @@ import { missingOwnerDocuments, ownerDocumentKinds, ownerDocumentLabels, type Ow
 export type OwnerApplication = {
   id: string;
   photoCount: number;
+  hasPaymentQr: boolean;
   documents: Record<OwnerDocument, boolean>;
   full_name: string;
   business_name: string;
@@ -117,10 +118,11 @@ export function OwnerApplications({ rows }: { rows: OwnerApplication[] }) {
             const uploaded = row.documents[kind];
             return <li key={kind} className="flex min-h-11 items-center gap-2">
               <span className="min-w-0 flex-1 font-medium">{label}</span>
-              <span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${uploaded ? "bg-[#E3F7EA] text-[#12703A]" : "bg-[#FFF2D6] text-[#8A5A00]"}`}>{uploaded ? "Uploaded" : "Missing"}</span>
+              <span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${uploaded ? "bg-[#E3F7EA] text-[#12703A]" : "bg-[#FFF2D6] text-[#8A5A00]"}`}>{uploaded ? "Uploaded" : "Not provided"}</span>
               {uploaded && <DocumentLink entity="application" id={row.id} kind={kind} label={`View ${label}`}>View</DocumentLink>}
             </li>;
           })}
+          {[{label:"Vehicle photos",uploaded:row.photoCount>0,detail:row.photoCount?`Uploaded (${row.photoCount})`:"Not provided"},{label:"Payment QR",uploaded:row.hasPaymentQr,detail:row.hasPaymentQr?"Uploaded":"Not provided"}].map(item=><li key={item.label} className="flex min-h-11 items-center gap-2"><span className="min-w-0 flex-1 font-medium">{item.label}</span><span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${item.uploaded?"bg-[#E3F7EA] text-[#12703A]":"bg-[#FFF2D6] text-[#8A5A00]"}`}>{item.detail}</span></li>)}
         </ul>
         {row.status === "pending" && missing.length > 0 && <p className="mt-2 rounded-lg bg-[#FFF2D6] p-2 text-[13px] text-[#8A5A00]">{missing.length} {missing.length === 1 ? "document is" : "documents are"} missing. You can still approve, but you will be asked to confirm.</p>}
       </section>

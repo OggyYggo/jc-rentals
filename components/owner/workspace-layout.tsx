@@ -5,11 +5,13 @@ import { getOwnerContext } from "@/lib/owner-context";
 
 async function OwnerLayoutContent({ children, allowInactive }: { children: ReactNode; allowInactive: boolean }) {
   const { user, owner, supabase } = await getOwnerContext({ allowInactive });
-  const [{ pendingBookings, bookingRequests }, { data: reviews }] = await Promise.all([
+  const [{ pendingBookings, bookingRequests }, { data: reviews }, { data: inbox }] = await Promise.all([
     ownerWorkCounts(owner.id),
     supabase.rpc("owner_review_counts").maybeSingle<{ unanswered: number }>(),
+    supabase.rpc("my_booking_message_inbox"),
   ]);
-  return <OwnerShell userId={user.id} email={user.email ?? "Owner"} businessName={owner.business_name} pendingBookings={pendingBookings} bookingRequests={bookingRequests ?? 0} unansweredReviews={reviews?.unanswered ?? 0}>{children}</OwnerShell>;
+  const unreadMessages = (inbox ?? []).reduce((sum: number, row: { unread_count: number }) => sum + Number(row.unread_count || 0), 0);
+  return <OwnerShell userId={user.id} email={user.email ?? "Owner"} businessName={owner.business_name} pendingBookings={pendingBookings} bookingRequests={bookingRequests ?? 0} unansweredReviews={reviews?.unanswered ?? 0} unreadMessages={unreadMessages}>{children}</OwnerShell>;
 }
 
 function OwnerLoading() {

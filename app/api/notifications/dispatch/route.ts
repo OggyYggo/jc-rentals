@@ -68,7 +68,7 @@ async function deliver(db: NonNullable<ReturnType<typeof createAdminClient>>, ro
 
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `notification-${row.id}-email` },
         body: JSON.stringify({ from, to: [data.user.email], subject: title, template: { id: templateId, variables } }),
       });
       if (!response.ok) throw new Error(`Resend ${response.status}: ${await response.text()}`);

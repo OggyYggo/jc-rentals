@@ -3,7 +3,7 @@ import { dashboardTrips } from "@/lib/customer-dashboard";
 import type { createClient } from "@/lib/supabase/server";
 import { hasStaffMembership } from "@/lib/staff/context";
 
-export async function ProfileHub({ db, userId, name, email, joinedAt, hasLicense, hasId, verification, profileUnavailable }: {
+export async function ProfileHub({ db, userId, name, email, joinedAt, hasLicense, hasId, profileUnavailable }: {
   db: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   name: string;
@@ -11,7 +11,6 @@ export async function ProfileHub({ db, userId, name, email, joinedAt, hasLicense
   joinedAt?: string;
   hasLicense: boolean;
   hasId: boolean;
-  verification: string;
   profileUnavailable: boolean;
 }) {
   const [selfie, trips, handoverStaff] = await Promise.all([
@@ -20,7 +19,7 @@ export async function ProfileHub({ db, userId, name, email, joinedAt, hasLicense
     hasStaffMembership(db,userId),
   ]);
   return <ProfileHome name={name} email={email} joinedAt={joinedAt} hasLicense={hasLicense} hasId={hasId} handoverStaff={handoverStaff}
-    verification={verification} profileUnavailable={profileUnavailable} selfieStatus={selfie.data?.status} selfieUnavailable={Boolean(selfie.error)}
+    profileUnavailable={profileUnavailable} selfieStatus={selfie.data?.status}
     tripsToRate={trips.error || trips.reviewError ? null : trips.rows.filter(row => row.reviewable).length}
   />;
 }

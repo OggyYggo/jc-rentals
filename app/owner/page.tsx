@@ -4,12 +4,13 @@ import { bookingRevenue, earnsCommission, hasKeptFee, manilaMonth } from "@/lib/
 import Link from "next/link";
 import { MobileDashboard, type UpcomingHandover } from "@/components/owner/mobile-dashboard";
 import { ownerWorkCounts } from "@/lib/owner-work-counts";
-import { ArrowRight, ArrowUpRight, CalendarDays, CarFront, CircleDollarSign, ClipboardList, Plus, Receipt, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, CarFront, CircleDollarSign, ClipboardList, Plus, Receipt, Star, MessageCircle } from "lucide-react";
 import { PageHeading, StatCard, StatusPill, formatPeso, formatShortDate } from "@/components/owner/ui";
 import { getOwnerContext } from "@/lib/owner-context";
 import { Suspense } from "react";
 import { OwnerChecklist, OwnerChecklistSkeleton } from "@/components/onboarding/owner-checklist";
 import { readOwnerOnboarding } from "@/lib/onboarding/owner";
+import { ownerListingIssue, type OwnerListingStatus } from "@/lib/onboarding/listing";
 
 type BookingRow = {
   id: string;
@@ -24,11 +25,11 @@ type BookingRow = {
 };
 
 type HandoverRow = {
-  id: string; start_date: string; end_date: string; pickup_time: string | null;
+  id: string; start_date: string; end_date: string; pickup_time: string | null; mode: string;
   car: BookingRow["car"];
 };
 const manilaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
-const handoverFields = "id,start_date,end_date,pickup_time,car:cars!bookings_car_id_fkey(brand,model)";
+const handoverFields = "id,start_date,end_date,pickup_time,mode,car:cars!bookings_car_id_fkey(brand,model)";
 
 export const instant = false;
 
@@ -45,7 +46,7 @@ export default async function OwnerOverviewPage() {
   const { supabase, owner, profile } = context;
   const now = new Date();
   const today = manilaDate.format(now);
-  const [{ data: cars }, { data: bookings }, { data: contacts }, { data: creditState }, { data: reviewSummary }, workCounts, handovers] = await Promise.all([
+  const [{ data: cars }, { data: bookings }, { data: contacts }, { data: creditState }, { data: reviewSummary }, workCounts, handovers, listingStatus, { data: messageInbox }] = await Promise.all([
     supabase.from("cars").select("id, brand, model, year, is_active, allows_self_drive, allows_with_driver").eq("owner_id", owner.id),
     supabase.from("bookings").select("id, reference, start_date, end_date, total_price, agent_markup_total, cancel_fee_amount, owner_earnings, status, created_at, customer_id, car:cars!bookings_car_id_fkey(brand, model)").eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(100),
     supabase.from("owner_booking_contacts").select("booking_id, full_name, phone"),
@@ -60,7 +61,10 @@ export default async function OwnerOverviewPage() {
       .eq("returns.status", "picked_up").gte("returns.end_date", today)
       .order("end_date", { referencedTable: "returns" }).order("id", { referencedTable: "returns" }).limit(3, { referencedTable: "returns" })
       .maybeSingle<{ pickups: HandoverRow[]; returns: HandoverRow[] }>(),
+    supabase.rpc("owner_listing_status").maybeSingle<OwnerListingStatus>(),
+    supabase.rpc("my_booking_message_inbox"),
   ]);
+  const unreadMessages = (messageInbox ?? []).reduce((sum:number,row:{unread_count:number})=>sum+Number(row.unread_count||0),0);
   if (handovers.error) console.error("Could not load upcoming owner handovers");
 
   const contactByBooking = new Map((contacts ?? []).map((contact) => [contact.booking_id, contact]));
@@ -69,11 +73,11 @@ export default async function OwnerOverviewPage() {
   const upcoming: UpcomingHandover[] = [
     ...(handovers.data?.pickups ?? []).map(booking => ({
       id: booking.id, date: booking.start_date, time: booking.pickup_time, kind: "Pickup" as const,
-      car: booking.car, customer: contactByBooking.get(booking.id) ?? null,
+      car: booking.car, customer: contactByBooking.get(booking.id) ?? null, mode: booking.mode,
     })),
     ...(handovers.data?.returns ?? []).map(booking => ({
       id: booking.id, date: booking.end_date, kind: "Return" as const,
-      car: booking.car, customer: contactByBooking.get(booking.id) ?? null,
+      car: booking.car, customer: contactByBooking.get(booking.id) ?? null, mode: booking.mode,
     })),
   ];
   upcoming.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "24:00").localeCompare(b.time ?? "24:00"));
@@ -113,11 +117,13 @@ export default async function OwnerOverviewPage() {
     <MobileDashboard name={(owner.business_name?.trim() || profile.full_name?.trim() || "Owner").split(/\s+/)[0]}
       now={now} today={today} deposits={workCounts.pendingBookings} requests={workCounts.bookingRequests}
       refunds={refunds} reviews={reviewSummary?.unanswered ?? 0} gross={gross} net={net} rate={rate} chartMonths={chartMonths}
-      credits={showCredits ? creditState : null} upcoming={upcoming.slice(0, 3)} recent={recent.slice(0, 3)}
+      credits={showCredits ? creditState : null} upcoming={upcoming} recent={recent.slice(0, 3)}
+      listingIssue={listingStatus?.error ? null : ownerListingIssue(listingStatus.data ?? null)}
       fleet={{ total: carList.length, active: carList.filter(car => car.is_active).length }} />
     <div className="hidden sm:block">
     <PageHeading eyebrow="Owner dashboard" title={`Good morning, ${owner.business_name}`} description="Here’s how your rental business is doing today." action={<div className="flex flex-wrap gap-2"><ScanPickupLink className="inline-flex h-9 items-center rounded-lg border border-[#dfe5ed] bg-white px-3 text-[11px] font-semibold text-blue-800">Scan pickup pass</ScanPickupLink><Link href="/owner/calendar" className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe5ed] bg-white px-3 text-[11px] font-medium text-[#5f6f85] hover:bg-[#f8faff]"><CalendarDays size={14}/>Calendar</Link><Link href="/owner/cars?new=1" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#2457d6] px-3.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#1d4ed8]"><Plus size={14}/>Add car</Link></div>} />
 
+    <Link href="/owner/messages" className="mb-5 flex min-h-16 items-center gap-3 rounded-xl border border-[#D6E6F7] bg-white px-4 py-3 hover:border-[#0A47B1]"><span className="grid size-10 place-items-center rounded-xl bg-[#EAF4FF] text-[#0A47B1]"><MessageCircle size={20}/></span><span className="flex-1"><span className="block text-sm font-semibold text-[#0F2342]">Booking messages</span><span className="block text-xs text-[#5B6F89]">Reply to customers and coordinate rental details</span></span>{unreadMessages>0&&<span className="rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">{unreadMessages>9?"9+":unreadMessages} unread</span>}<ArrowRight size={16}/></Link>
     <section aria-label="Credits, refunds and reviews" className={`mb-5 hidden gap-3 sm:grid sm:grid-cols-2 ${showCredits && reviewSummary ? "xl:grid-cols-3" : ""}`}>
       {showCredits && <CreditBanner state={creditState} className={reviewSummary ? "sm:col-span-2 xl:col-span-1" : ""} />}
       <Link href="/owner/payments?tab=refunds" className={summaryLinkClass}>

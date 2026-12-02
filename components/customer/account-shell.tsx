@@ -8,7 +8,7 @@ import { NotificationBell } from "@/components/notifications/bell";
 
 export function AccountShell({ children, email, userId, handoverStaff }: { children: React.ReactNode; email: string; userId: string; handoverStaff?: boolean }) {
   const pathname = usePathname();
-  const isProfile = pathname === "/account/profile";
+  const isProfile = pathname === "/account/profile" || pathname.startsWith("/account/profile/");
   const mobileHub = isProfile || pathname === "/account/welcome" || pathname === "/account" || pathname === "/account/bookings" || pathname.startsWith("/account/bookings/");
   return (
     <main data-customer-shell className={`min-h-[calc(100vh-68px)] ${mobileHub ? "bg-[#F3F9FF] px-5 py-5 sm:py-8 md:bg-[#f5f7fb] md:px-7 md:py-10" : "bg-[#f5f7fb] px-4 py-8 sm:px-7 sm:py-10"}`}>
@@ -19,7 +19,7 @@ export function AccountShell({ children, email, userId, handoverStaff }: { child
             <div className="flex items-center gap-3 border-b border-[#edf0f4] px-2 pb-4 pt-2"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf2ff] text-[#2457d6]"><CircleUserRound size={18} /></span><div className="min-w-0"><p className="truncate text-xs font-semibold text-[#34445b]">{email}</p><p className="mt-0.5 text-[10px] text-[#8b97a7]">Customer</p></div></div>
             <nav className="mt-3 space-y-1">
               <Link href="/account/bookings" className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium ${isProfile ? "text-[#68778c] hover:bg-[#f6f8fb]" : "bg-[#edf2ff] text-[#2457d6]"}`}><CalendarDays size={15} /> My bookings</Link>
-              <Link href="/account/profile" className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium ${isProfile ? "bg-[#edf2ff] text-[#2457d6]" : "text-[#68778c] hover:bg-[#f6f8fb]"}`}><CircleUserRound size={15} /> Profile &amp; documents</Link>
+              <Link href="/account/profile" className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium ${isProfile ? "bg-[#edf2ff] text-[#2457d6]" : "text-[#68778c] hover:bg-[#f6f8fb]"}`}><CircleUserRound size={15} /> Profile</Link>
               <Link href="/cars" className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-[#68778c] hover:bg-[#f6f8fb]"><CarFront size={15} /> Browse rentals</Link>
               {handoverStaff && <Link href="/staff" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-[#0A47B1] focus-visible:outline-2">Handover staff</Link>}
             </nav>

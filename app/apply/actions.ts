@@ -7,8 +7,9 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueSubmissionAlert } from "@/lib/admin-alerts/delivery";
-import { applicationSchema } from "@/lib/apply/schema";
-import { DOC_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, UPLOADS, type UploadKind } from "@/lib/apply/constants";
+import { applicationSchema, applicationUploadsSchema } from "@/lib/apply/schema";
+import { DOC_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, type UploadKind } from "@/lib/apply/constants";
+import { hasImageSignature } from "@/lib/apply/selfie";
 
 type FileMeta = { kind: UploadKind; name: string; type: string; size: number; path?: string };
 const bucket = "owner-applications";
@@ -50,12 +51,9 @@ export async function startApplication(input: unknown, captchaToken: string, fil
   const validPlanCode = /^[a-z][a-z0-9_]{1,30}$/.test(requestedPlan) ? requestedPlan : "starter";
   const { data: selectedPlan } = await admin.from("plans").select("code").eq("code", validPlanCode).eq("is_public", true).eq("is_active", true).maybeSingle();
   const preferredPlan = selectedPlan?.code ?? "starter";
-  if (!Array.isArray(files) || files.length < 7 || files.length > 12 || files.some((file) => !file || !UPLOADS.includes(file.kind))) return { ok: false as const, error: "Add 3 to 8 vehicle photos and all four required documents." };
-  const photos = files.filter((file) => file.kind === "car_photos");
-  if (photos.length < 3 || photos.length > 8 || ["orcr", "license", "valid_id", "payment_qr"].some((kind) => files.filter((file) => file.kind === kind).length !== 1) || files.some((file) => !isValidFile(file, file.kind))) {
-    return { ok: false as const, error: "Check your files. Add 3 to 8 vehicle photos and one valid file for each required document." };
-  }
-  const rows = files.map((file) => ({ ...file, path: `${randomUUID()}.${file.name.split(".").pop()?.toLowerCase()}` }));
+  const manifest=applicationUploadsSchema.safeParse(files);
+  if(!manifest.success||manifest.data.some(file=>!isValidFile(file,file.kind)))return {ok:false as const,error:"Add one clear selfie with your ID. Optional files must be valid JPG, PNG, WebP or PDF images."};
+  const rows = manifest.data.map((file) => ({ ...file, path: file.kind === "selfie_id" ? `selfie-id.${file.name.split(".").pop()?.toLowerCase()}` : `${randomUUID()}.${file.name.split(".").pop()?.toLowerCase()}` }));
   const cancelToken = randomUUID();
   const { data: application, error: insertError } = await admin.from("owner_applications").insert({
     vehicle_type: parsed.data.vehicle_type, car_type: parsed.data.car_type ?? null, engine_cc: parsed.data.vehicle_type === "motorcycle" ? parsed.data.engine_cc ?? null : null,
@@ -106,21 +104,25 @@ export async function finalizeApplication(applicationId: string, cancelToken: st
   if (!admin || !/^[0-9a-f-]{36}$/i.test(applicationId) || !/^[0-9a-f-]{36}$/i.test(cancelToken)) return { ok: false as const, error: "Your upload session expired. Please try again." };
   const cancelHash = createHash("sha256").update(cancelToken).digest("hex");
   const { data: application, error: loadError } = await admin.from("owner_applications").select("id,email,full_name,status,preferred_plan").eq("id", applicationId).eq("edit_token_hash", cancelHash).eq("status", "pending").single();
-  if (loadError || !application || !Array.isArray(files) || files.length < 7 || files.length > 12 || files.some((file) => !file || !UPLOADS.includes(file.kind))) return { ok: false as const, error: "Your upload session expired. Please try again." };
-  const photos = files.filter((file) => file.kind === "car_photos");
-  if (photos.length < 3 || photos.length > 8 || ["orcr", "license", "valid_id", "payment_qr"].some((kind) => files.filter((file) => file.kind === kind).length !== 1) || files.some((file) => !isValidFile(file, file.kind))) return { ok: false as const, error: "Some files are missing or invalid. Please review your uploads." };
-  const found = await Promise.all(files.map(async (file) => {
+  const manifest=applicationUploadsSchema.safeParse(files);
+  if (loadError || !application || !manifest.success || manifest.data.some(file=>!isValidFile(file,file.kind))) return { ok: false as const, error: "Your upload session expired or a required selfie is missing. Please try again." };
+  const validatedFiles=manifest.data;
+  const found = await Promise.all(validatedFiles.map(async (file) => {
     const prefix = `${applicationId}/${file.kind}/`;
     if (!file.path?.startsWith(prefix)) return null;
     const objectName = file.path.slice(prefix.length);
-    if (!/^[0-9a-f-]{36}\.(jpg|jpeg|png|webp|pdf)$/i.test(objectName)) return null;
+    if (file.kind === "selfie_id" ? !/^selfie-id\.(jpg|jpeg|png|webp)$/i.test(objectName) : !/^[0-9a-f-]{36}\.(jpg|jpeg|png|webp|pdf)$/i.test(objectName)) return null;
     const { data } = await admin.storage.from(bucket).list(`${applicationId}/${file.kind}`, { limit: 100 });
     return data?.find((item) => item.name === objectName && item.metadata?.size === file.size && item.metadata?.mimetype === file.type) ?? null;
   }));
   if (found.some((item) => !item)) return { ok: false as const, error: "One or more files did not finish uploading. Please try again." };
-  const getPath = (kind: UploadKind) => files.map((file) => file.kind === kind ? file.path! : null).filter(Boolean) as string[];
+  const selfie=validatedFiles.find(file=>file.kind==="selfie_id");
+  if(!selfie?.path)return {ok:false as const,error:"Add your selfie with ID to continue."};
+  const {data:selfieBlob,error:selfieDownloadError}=await admin.storage.from(bucket).download(selfie.path);
+  if(selfieDownloadError||!selfieBlob||selfieBlob.size>MAX_FILE_BYTES||selfieBlob.type!==selfie.type||!hasImageSignature(selfie.type,new Uint8Array(await selfieBlob.slice(0,12).arrayBuffer())))return {ok:false as const,error:"The selfie file is not a valid image. Please retake it and try again."};
+  const getPath = (kind: UploadKind) => validatedFiles.map((file) => file.kind === kind ? file.path! : null).filter(Boolean) as string[];
   const { error: updateError } = await admin.from("owner_applications").update({
-    car_photo_paths: getPath("car_photos"), orcr_path: getPath("orcr")[0], license_path: getPath("license")[0], id_path: getPath("valid_id")[0], payment_qr_path: getPath("payment_qr")[0], updated_at: new Date().toISOString(),
+    selfie_path:selfie.path,selfie_provided_at:new Date().toISOString(),car_photo_paths: getPath("car_photos"), orcr_path: getPath("orcr")[0]??null, license_path: getPath("license")[0]??null, id_path: getPath("valid_id")[0]??null, payment_qr_path: getPath("payment_qr")[0]??null, updated_at: new Date().toISOString(),
     edit_token_hash: null,
   }).eq("id", applicationId).eq("status", "pending").eq("edit_token_hash", cancelHash);
   if (updateError) { await cancelApplication(applicationId, cancelToken); return { ok: false as const, error: "We could not save your application. Please try again." }; }
