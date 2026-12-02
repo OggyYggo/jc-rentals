@@ -26,11 +26,25 @@ export function SelfieCapture({ file, onChange, disabled = false }: { file: File
   async function openCamera(force=false){
     setPhotoError("");setBlocked(null);
     if(!force&&isInAppBrowser(navigator.userAgent)){setBlocked("in-app");return;}
-    if(!navigator.mediaDevices?.getUserMedia){setBlocked("camera");return;}
     const current=++request.current;if(timeout.current)clearTimeout(timeout.current);
-    setMode("opening");if(!dialog.current?.open)dialog.current?.showModal();
-    timeout.current=setTimeout(()=>{if(request.current===current){request.current++;stopStream();if(dialog.current?.open)dialog.current.close();setBlocked("camera");}},8000);
-    try{const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:960}},audio:false});if(!mounted.current||request.current!==current){next.getTracks().forEach(track=>track.stop());return;}stream.current=next;if(!video.current)throw new Error("Camera preview is unavailable.");video.current.srcObject=next;await video.current.play();if(!mounted.current||request.current!==current)return;if(timeout.current)clearTimeout(timeout.current);setMode("live");}
+    setMode("opening");
+    try{
+      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access requires a supported secure browser.");
+      const cameraDialog=dialog.current;
+      if(!cameraDialog)throw new Error("Camera dialog is unavailable.");
+      if(!cameraDialog.open)cameraDialog.showModal();
+      timeout.current=setTimeout(()=>{if(request.current===current){request.current++;stopStream();if(dialog.current?.open)dialog.current.close();setBlocked("camera");}},8000);
+      const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:960}},audio:false});
+      if(!mounted.current||request.current!==current){next.getTracks().forEach(track=>track.stop());return;}
+      stream.current=next;
+      const preview=video.current;
+      if(!preview)throw new Error("Camera preview is unavailable.");
+      preview.srcObject=next;
+      await preview.play();
+      if(!mounted.current||request.current!==current)return;
+      if(timeout.current)clearTimeout(timeout.current);
+      setMode("live");
+    }
     catch{if(request.current===current){if(timeout.current)clearTimeout(timeout.current);closeCamera();setBlocked("camera");}}
   }
   async function resizePhoto(input:Blob){
