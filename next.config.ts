@@ -29,7 +29,9 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // Same-origin camera access is needed by the owner scans and the application
+  // selfie flow, including when the installed PWA navigates client-side from `/`.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
   { key: cspMode, value: contentSecurityPolicy },
 ];
 
@@ -41,7 +43,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
-      ...["/owner/scan", "/staff/scan", "/apply"].map(source => ({ source, headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] })),
       ...["/p/:token", "/account/bookings/:id/pickup/:path*", "/api/pickup/:path*", "/staff/:path*", "/agent/:path*"].map(source => ({
         source,
         headers: [
