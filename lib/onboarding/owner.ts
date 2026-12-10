@@ -50,12 +50,13 @@ export async function readOwnerOnboarding(context: Context) {
   const available = readiness.data?.available ?? null;
   const listingIssue = ownerListingIssue(readiness.data);
   const vehicleIssues = cars.error ? [{ kind: "unknown" } as const] : vehicleSetupIssues(cars.data ?? []);
+  const qr: ReturnType<typeof qrChecklistState> = options.error ? null : qrChecklistState(options.data ?? [], history);
 
   return {
     ownerId: owner.id,
     sessionId: typeof claims.data?.claims.session_id === "string" ? claims.data.claims.session_id : null,
     currentOwner: owner.is_active,
-    qr: options.error ? null : qrChecklistState(options.data ?? [], history),
+    qr,
     vehicle: cars.error ? null : Boolean(cars.data?.length),
     listingIssue,
     vehicleIssues,

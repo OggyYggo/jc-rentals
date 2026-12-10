@@ -1,5 +1,7 @@
 import type { ListingIssue } from "./listing";
 
+export const depositGuideHref = "/owner/help?guide=deposit";
+
 export type ChecklistVehicle = {
   is_active: boolean;
   car_photos: unknown[];
@@ -23,7 +25,7 @@ export function hasStartingCredits(invoice: boolean, available: number | null, m
 }
 
 export function qrChecklistState(options: { qr_path: string; verified: boolean; rejection_reason: string | null; is_active?: boolean }[],
-  legacy: { payment_qr_path: string | null; payment_qr_verified: boolean } | null) {
+  legacy: { payment_qr_path: string | null; payment_qr_verified: boolean } | null): "done" | "review" | "todo" | null {
   if (!options.length) {
     if (!legacy) return null;
     if (legacy.payment_qr_verified) return "done";

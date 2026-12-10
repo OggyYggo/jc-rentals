@@ -3,6 +3,7 @@
 import { toastError, toastSuccess } from "@/lib/alerts/toast";
 import { useState } from "react";
 import { Copy, Download, ExternalLink, Share2 } from "lucide-react";
+import { copyPromoText, sharePromoLink } from "@/lib/promo/share";
 
 type Caption = { label: string; text: string };
 type PromoAsset = { name: string; size: string; previewUrl: string; downloadUrl: string; output: "PNG" | "PDF" };
@@ -22,7 +23,7 @@ export function PromoSharePanel({ assets, carName, link, businessName, captions,
 
   async function copy(value: string, label: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyPromoText(value);
       await toastSuccess(`${label} copied`);
     } catch {
       await toastError("Copy was blocked by your browser. Select and copy the text instead.");
@@ -30,11 +31,10 @@ export function PromoSharePanel({ assets, carName, link, businessName, captions,
   }
 
   async function share() {
-    if (!navigator.share) return copy(caption, "Caption");
     try {
-      await navigator.share({ title: carName, text: caption, url: link });
-    } catch (error) {
-      if (error instanceof Error && error.name !== "AbortError") await toastError("Could not open the share sheet.");
+      await sharePromoLink({ title: carName, text: caption, url: link }, () => copy(caption, "Caption"));
+    } catch {
+      await toastError("Could not open the share sheet.");
     }
   }
 

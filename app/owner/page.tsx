@@ -11,6 +11,12 @@ import { Suspense } from "react";
 import { OwnerChecklist, OwnerChecklistSkeleton } from "@/components/onboarding/owner-checklist";
 import { readOwnerOnboarding } from "@/lib/onboarding/owner";
 import { ownerListingIssue, type OwnerListingStatus } from "@/lib/onboarding/listing";
+import { vehicleChecklistState, vehicleSetupIssues } from "@/lib/onboarding/checklist";
+import { ownerHomeState } from "@/lib/owner-home-state";
+import { SetupCard, type EmptyVehicle } from "@/components/owner/mobile-dashboard-empty";
+import { getCurrentOrigin } from "@/lib/promo/origin";
+import { carShortUrl } from "@/lib/promo/qr";
+import { lowestDailyRate } from "@/lib/promo/data";
 
 type BookingRow = {
   id: string;
@@ -33,12 +39,16 @@ const handoverFields = "id,start_date,end_date,pickup_time,mode,car:cars!booking
 
 export const instant = false;
 
-async function DashboardOnboarding({ context }: { context: Awaited<ReturnType<typeof getOwnerContext>> }) {
-  const data = await readOwnerOnboarding(context).catch(() => {
-    console.warn("Could not load owner onboarding.");
-    return null;
-  });
-  return data ? <OwnerChecklist key={data.ownerId} data={data} /> : null;
+type OnboardingData = Promise<Awaited<ReturnType<typeof readOwnerOnboarding>> | null>;
+
+async function DashboardOnboarding({ onboarding, desktopOnly }: { onboarding: OnboardingData; desktopOnly: boolean }) {
+  const data = await onboarding;
+  return data ? <OwnerChecklist key={data.ownerId} data={data} desktopOnly={desktopOnly} /> : null;
+}
+
+async function DashboardSetup({ onboarding }: { onboarding: OnboardingData }) {
+  const data = await onboarding;
+  return <SetupCard setup={data && { qr: data.qr, credits: data.credits }} />;
 }
 
 export default async function OwnerOverviewPage() {
@@ -47,7 +57,7 @@ export default async function OwnerOverviewPage() {
   const now = new Date();
   const today = manilaDate.format(now);
   const [{ data: cars }, { data: bookings }, { data: contacts }, { data: creditState }, { data: reviewSummary }, workCounts, handovers, listingStatus, { data: messageInbox }] = await Promise.all([
-    supabase.from("cars").select("id, brand, model, year, is_active, allows_self_drive, allows_with_driver").eq("owner_id", owner.id),
+    supabase.from("cars").select("id, brand, model, year, is_active, allows_self_drive, allows_with_driver, short_code, car_photos(id), car_rates(mode,daily_rate)").eq("owner_id", owner.id),
     supabase.from("bookings").select("id, reference, start_date, end_date, total_price, agent_markup_total, cancel_fee_amount, owner_earnings, status, created_at, customer_id, car:cars!bookings_car_id_fkey(brand, model)").eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(100),
     supabase.from("owner_booking_contacts").select("booking_id, full_name, phone"),
     supabase.rpc("owner_credit_state", { p_owner_id: owner.id }).maybeSingle<CreditState>(),
@@ -100,6 +110,34 @@ export default async function OwnerOverviewPage() {
   });
   const maxChart = Math.max(...chartMonths.map(({ amount }) => amount), 1);
   const recent = allBookings.slice(0, 6);
+  const listingIssue = listingStatus.error ? null : ownerListingIssue(listingStatus.data);
+  const emptyListingIssue = ownerListingIssue(listingStatus.data) ?? vehicleSetupIssues(carList)[0] ?? null;
+  const mobileState = ownerHomeState(carList.length, recent.length, emptyListingIssue);
+  const desktopChecklist = mobileState !== "normal";
+  const onboarding = readOwnerOnboarding(context).catch(() => {
+    console.warn("Could not load owner onboarding.");
+    return null;
+  });
+  let emptyVehicle: EmptyVehicle | null = null;
+  if (mobileState === "live_empty" || mobileState === "hidden") {
+    const car = (emptyListingIssue && "vehicleId" in emptyListingIssue
+      ? carList.find(car => car.id === emptyListingIssue.vehicleId)
+      : carList.find(car => vehicleChecklistState([car]).ready)) ?? carList[0];
+    let link = null;
+    if (mobileState === "live_empty") {
+      const origin = await getCurrentOrigin();
+      link = car.short_code ? carShortUrl(car.short_code, "share", origin) : `${origin}/cars/${encodeURIComponent(car.id)}`;
+    }
+    emptyVehicle = {
+      id: car.id,
+      name: `${car.brand} ${car.model}`,
+      dailyRate: lowestDailyRate(car, car.car_rates),
+      selfDrive: car.allows_self_drive,
+      withDriver: car.allows_with_driver,
+      photoCount: car.car_photos.length,
+      link,
+    };
+  }
 
   const refunds = refundCount ?? 0;
   const showCredits = owner.fee_mode === "credits" && creditState !== null;
@@ -113,12 +151,15 @@ export default async function OwnerOverviewPage() {
   );
 
   return <>
-    <Suspense fallback={<OwnerChecklistSkeleton />}><DashboardOnboarding context={context} /></Suspense>
+    <Suspense fallback={<div className={desktopChecklist ? "hidden sm:contents" : "contents"}><OwnerChecklistSkeleton /></div>}>
+      <DashboardOnboarding onboarding={onboarding} desktopOnly={desktopChecklist} />
+    </Suspense>
     <MobileDashboard name={(owner.business_name?.trim() || profile.full_name?.trim() || "Owner").split(/\s+/)[0]}
       now={now} today={today} deposits={workCounts.pendingBookings} requests={workCounts.bookingRequests}
       refunds={refunds} reviews={reviewSummary?.unanswered ?? 0} gross={gross} net={net} rate={rate} chartMonths={chartMonths}
       credits={showCredits ? creditState : null} upcoming={upcoming} recent={recent.slice(0, 3)}
-      listingIssue={listingStatus?.error ? null : ownerListingIssue(listingStatus.data ?? null)}
+      listingIssue={listingIssue} emptyListingIssue={emptyListingIssue} emptyVehicle={emptyVehicle}
+      setup={mobileState === "no_vehicles" ? <Suspense fallback={null}><DashboardSetup onboarding={onboarding} /></Suspense> : null}
       fleet={{ total: carList.length, active: carList.filter(car => car.is_active).length }} />
     <div className="hidden sm:block">
     <PageHeading eyebrow="Owner dashboard" title={`Good morning, ${owner.business_name}`} description="Here’s how your rental business is doing today." action={<div className="flex flex-wrap gap-2"><ScanPickupLink className="inline-flex h-9 items-center rounded-lg border border-[#dfe5ed] bg-white px-3 text-[11px] font-semibold text-blue-800">Scan pickup pass</ScanPickupLink><Link href="/owner/calendar" className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe5ed] bg-white px-3 text-[11px] font-medium text-[#5f6f85] hover:bg-[#f8faff]"><CalendarDays size={14}/>Calendar</Link><Link href="/owner/cars?new=1" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#2457d6] px-3.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#1d4ed8]"><Plus size={14}/>Add car</Link></div>} />

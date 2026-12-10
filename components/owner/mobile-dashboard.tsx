@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, Plus, Receipt, ScanLine, Star, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, ClipboardList, Plus, Receipt, ScanLine, Star, Wallet, type LucideIcon } from "lucide-react";
 import { ScanPickupLink } from "@/components/pickup/ScanPickupLink";
 import { bookingRevenue, hasKeptFee } from "@/lib/booking-revenue";
 import { paymentPeso } from "@/lib/payment-format";
@@ -7,6 +7,9 @@ import type { CreditState } from "./credit-state";
 import { formatPeso, ownerInitials, StatusPill } from "./ui";
 import { listingIssueCopy } from "@/lib/onboarding/content";
 import type { ListingIssue } from "@/lib/onboarding/listing";
+import { ownerHomeState } from "@/lib/owner-home-state";
+import type { ReactNode } from "react";
+import { EarningsPlaceholder, EmptyHero, FirstBookingTips, HiddenVehicle, LiveCard, RecentEmpty, type EmptyVehicle } from "./mobile-dashboard-empty";
 
 type Vehicle = { brand: string; model: string } | null;
 type Contact = { full_name: string } | null;
@@ -20,6 +23,9 @@ type DashboardProps = {
   gross: number; net: number; rate: number; chartMonths: { label: string; amount: number }[];
   credits: CreditState | null; upcoming: UpcomingHandover[]; recent: RecentBooking[];
   listingIssue: ListingIssue | null;
+  emptyListingIssue: ListingIssue | null;
+  emptyVehicle: EmptyVehicle | null;
+  setup: ReactNode;
   fleet: { total: number; active: number };
 };
 
@@ -96,9 +102,13 @@ function Earnings({ now, gross, net, rate, chartMonths }: Pick<DashboardProps, "
   </Link>;
 }
 
+function lowCredits(credits: CreditState) {
+  return credits.available <= 0 || credits.available < credits.low_threshold;
+}
+
 function CreditsRow({ credits }: { credits: CreditState }) {
   const empty = credits.available <= 0;
-  const low = empty || credits.available < credits.low_threshold;
+  const low = lowCredits(credits);
   return <section className={`${surface} flex flex-wrap items-center gap-2.5`}>
     <span className={iconTile}><Wallet size={18} aria-hidden="true" /></span>
     <div className="min-w-0 flex-1 basis-24">
@@ -111,7 +121,8 @@ function CreditsRow({ credits }: { credits: CreditState }) {
 }
 
 export function MobileDashboard(props: DashboardProps) {
-  const { name, now, today, credits, upcoming, recent, fleet, listingIssue } = props;
+  const { name, now, today, credits, upcoming, recent, fleet, listingIssue, emptyListingIssue, emptyVehicle, setup } = props;
+  const state = ownerHomeState(fleet.total, recent.length, emptyListingIssue);
   const todayHandovers = upcoming.filter(item => item.date === today);
   const hour = Number(hourLabel.format(now));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -124,6 +135,23 @@ export function MobileDashboard(props: DashboardProps) {
       <ScanPickupLink className={`flex min-h-[50px] items-center justify-center gap-1.5 rounded-xl bg-[#0A47B1] px-2 text-center text-[13px] font-bold text-white ${focus}`}><ScanLine size={18} className="shrink-0" aria-hidden="true" /> Scan pickup pass</ScanPickupLink>
       <Link href="/owner/cars?new=1" className={`flex min-h-[50px] items-center justify-center gap-1.5 rounded-xl border border-[#D6E6F7] bg-white px-2 text-center text-[13px] font-bold text-[#0A47B1] ${focus}`}><Plus size={17} className="shrink-0" aria-hidden="true" /> Add vehicle</Link>
     </div>
+    {state === "no_vehicles" && <>
+      <EmptyHero />
+      {setup}
+      <EarningsPlaceholder />
+    </>}
+    {state === "hidden" && emptyListingIssue && emptyVehicle && <>
+      <HiddenVehicle issue={emptyListingIssue} vehicle={emptyVehicle} />
+      <EarningsPlaceholder />
+    </>}
+    {state === "live_empty" && emptyVehicle && <>
+      <LiveCard vehicle={emptyVehicle} />
+      <FirstBookingTips vehicle={emptyVehicle} />
+      {credits && lowCredits(credits) && <CreditsRow credits={credits} />}
+      <EarningsPlaceholder live />
+      <RecentEmpty />
+    </>}
+    {state === "normal" && <>
     <Attention {...props} />
     {listingIssue && (() => { const copy = listingIssueCopy(listingIssue, "en"); return <section className={`${surface} border-[#F0D99A] bg-[#FFF9EA]`}><h2 className={`${title} text-[#8A5A00]`}>Not visible to customers yet</h2><p className={`mt-1 ${muted}`}>{copy.text}</p><Link href={copy.href} className={`mt-2 inline-flex min-h-11 items-center font-semibold text-[#0A47B1] underline ${focus}`}>{copy.action}</Link></section>; })()}
     <Earnings {...props} />
@@ -153,13 +181,14 @@ export function MobileDashboard(props: DashboardProps) {
         </li>;
       })}</ul> : <Link href="/owner/promote" className={`flex min-h-11 items-center rounded-md text-[13px] text-[#0A47B1] underline ${focus}`}>No bookings yet. Share your vehicle link to get started.</Link>}
     </section>
-    <section className={surface}>
+    </>}
+    {(state === "normal" || state === "live_empty") && <section className={surface}>
       <SectionHeading label="Your fleet" action="Manage" href="/owner/cars" />
       <dl className="grid grid-cols-3 gap-2">
         {[["Vehicles", fleet.total], ["Active", fleet.active], ["Hidden", fleet.total - fleet.active]].map(([label, count]) => <div key={label} className="min-w-0 rounded-xl bg-[#F3F9FF] p-2 text-center">
           <dt className={muted}>{label}</dt><dd className="font-heading text-xl font-bold tabular-nums">{count}</dd>
         </div>)}
       </dl>
-    </section>
+    </section>}
   </div>;
 }

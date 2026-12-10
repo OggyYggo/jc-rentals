@@ -5,13 +5,14 @@ import { Check, Circle, CircleCheck, Clock } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { markOwnerOnboarding } from "@/lib/onboarding/actions";
 import { onboardingCopy } from "@/lib/onboarding/content";
+import { depositGuideHref } from "@/lib/onboarding/checklist";
 import type { readOwnerOnboarding } from "@/lib/onboarding/owner";
 import { readStorage, writeStorage } from "@/lib/onboarding/storage";
 import { ListingStatus } from "./listing-status";
 import { OwnerTour } from "./owner-tour";
 import { idleSubscribe, LanguageToggle, primary, secondary, surface, useOnboardingLanguage, useUnobstructedPage } from "./shared";
 
-const links = [null, "/owner/payment-settings", "/owner/cars?new=1", "/owner/credits/top-up", "/owner/help?guide=deposit"];
+const links = [null, "/owner/payment-settings", "/owner/cars?new=1", "/owner/credits/top-up", depositGuideHref];
 
 export function OwnerChecklistSkeleton() {
   return <div role="status" aria-label={onboardingCopy.en.loading} className={`${surface} mb-4 space-y-3`}>
@@ -21,7 +22,7 @@ export function OwnerChecklistSkeleton() {
   </div>;
 }
 
-export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<typeof readOwnerOnboarding>>> }) {
+export function OwnerChecklist({ data, desktopOnly = false }: { data: NonNullable<Awaited<ReturnType<typeof readOwnerOnboarding>>>; desktopOnly?: boolean }) {
   const language = useOnboardingLanguage();
   const title = useId();
   const copy = onboardingCopy[language];
@@ -78,6 +79,7 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
 
   return <>
     <span ref={dashboardFocus} tabIndex={-1} className="sr-only">{copy.title}</span>
+    <div className={desktopOnly ? "hidden sm:contents" : "contents"}>
     <ListingStatus issues={issues} />
     {data.showChecklist && !hidden && !sessionHidden && !dismissedHere && <section aria-labelledby={title} lang={language} className={`${surface} mb-4`}>
       {complete ? <div className="flex flex-wrap items-center gap-3">
@@ -123,6 +125,7 @@ export function OwnerChecklist({ data }: { data: NonNullable<Awaited<ReturnType<
         </div>
       </>}
     </section>}
+    </div>
     {tourOpen && <OwnerTour settings={data} onClose={closeTour} onFinish={finishTour} />}
   </>;
 }

@@ -3,6 +3,45 @@ import { paymentPeso } from "@/lib/payment-format";
 
 export type Language = "en" | "ceb";
 
+export const mobileOwnerHomeCopy = {
+  en: {
+    step: "Step 1 of 3", addFirst: "Add your first vehicle",
+    intro: "Customers can book as soon as it is listed. You set the price and you approve every booking.",
+    steps: ["Photos", "Rates", "Go live"], add: "Add a vehicle", guide: "Read the deposit guide",
+    setup: "Before customers can book", qr: "Payment QR", qrDetail: "Set up your down payment QR.",
+    credits: "Owner credits", creditDetail: "Add credits to accept bookings.",
+    done: "Done", todo: "To do", review: "In review", unknown: "Unavailable",
+    earnings: "Your earnings and charts will show here after your first booking.",
+    liveEarnings: "Your first booking will start your earnings chart.",
+    live: "Your vehicle is live", liveDetail: "Customers can find it and send booking requests now.",
+    share: "Share link", copy: "Copy link", copied: "Copied", copyError: "Could not copy the link.",
+    shareError: "Could not open the share sheet.", linkPending: "Your booking link is being prepared.",
+    tips: "Get your first booking", facebook: "Share your link on Facebook", photos: "Add more photos", availability: "Check your availability",
+    recent: "Recent bookings", seeAll: "See all", noBookings: "No bookings yet",
+    requests: "Requests will show here as soon as a customer books.",
+    hiddenTitle: "Not visible to customers yet", vehicle: "Your vehicle", hidden: "Hidden", active: "Active",
+    selfDrive: "Self-drive", driver: "With driver", both: "Two rental options", perDay: "/day",
+  },
+  ceb: {
+    step: "Lakang 1 sa 3", addFirst: "Idugang ang imong unang sakyanan",
+    intro: "Makapa-book ang mga customer inig makita na kini sa listahan. Ikaw ang magtakda sa presyo ug moapruba sa matag booking.",
+    steps: ["Mga litrato", "Presyo", "I-publish"], add: "Dugang og sakyanan", guide: "Basaha ang giya sa deposito",
+    setup: "Sa dili pa makapa-book ang mga customer", qr: "QR sa bayad", qrDetail: "I-set up ang QR para sa paunang bayad.",
+    credits: "Credits sa tag-iya", creditDetail: "Dugang og credits aron makadawat og booking.",
+    done: "Nahuman", todo: "Buhaton", review: "Gisusi pa", unknown: "Dili magamit",
+    earnings: "Makita dinhi ang imong kita ug mga tsart human sa unang booking.",
+    liveEarnings: "Magsugod ang tsart sa imong kita sa unang booking.",
+    live: "Makita na ang imong sakyanan", liveDetail: "Makita na kini sa mga customer ug makapadala na sila og hangyo sa booking.",
+    share: "Ipaambit ang link", copy: "Kopyaha ang link", copied: "Nakopya", copyError: "Wala makopya ang link.",
+    shareError: "Wala maablihi ang menu sa pagpaambit.", linkPending: "Giandam pa ang imong booking link.",
+    tips: "Kuhaa ang imong unang booking", facebook: "Ipaambit ang imong link sa Facebook", photos: "Dugang og mga litrato", availability: "Susiha ang libreng mga petsa",
+    recent: "Bag-ong mga booking", seeAll: "Tan-awa tanan", noBookings: "Wala pay booking",
+    requests: "Makita dinhi ang mga hangyo inig book sa customer.",
+    hiddenTitle: "Dili pa makita sa mga customer", vehicle: "Imong sakyanan", hidden: "Gitago", active: "Aktibo",
+    selfDrive: "Ikaw ang modrayb", driver: "Naay drayber", both: "Duha ka paagi sa pag-abang", perDay: "/adlaw",
+  },
+};
+
 export const authCopy = {
   en: {
     create: "Create your account", welcomeBack: "Welcome back", signIn: "Sign in", google: "Continue with Google",
