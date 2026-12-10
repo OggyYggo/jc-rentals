@@ -8,6 +8,7 @@ import type { FormEvent } from "react";
 import { LoaderCircle, Plus, Search, Store } from "lucide-react";
 import { AdminFilterChips, AdminStatus, adminInputClass, mobileAction, mobileCard, mobilePrimaryAction } from "@/components/admin/ui";
 import { createClient } from "@/lib/supabase/client";
+import { permanentlyDeleteOwner } from "@/app/admin/owners/delete-actions";
 
 export type CustomerOption = { id: string; full_name: string; phone: string | null };
 export type OwnerRow = { id: string; profile_id: string; business_name: string; contact_phone: string | null; commission_rate: number; is_active: boolean; archived_at: string | null; active_before_archive: boolean | null; fee_mode: string; cars: { count: number }[]; lowCredits?: boolean; payment_qr_verified: boolean; payment_options: { is_active: boolean; verified: boolean; rejection_reason: string | null }[]; profile: { full_name: string; phone: string | null } | null };
@@ -126,6 +127,34 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive,
     });
   }
 
+  function deleteOwner(owner: OwnerRow) {
+    const confirmation = "DELETE";
+    return runWithAlerts({
+      confirm: {
+        title: "Permanently delete this owner?",
+        text: `${owner.business_name} and its vehicles, bookings, payment and refund records, and staff and agent access will be removed. Shared customer accounts and the audit log are kept. This cannot be undone and does not refund payments.`,
+        confirmText: "Delete owner permanently",
+        requiredText: confirmation,
+        danger: true,
+      },
+      setPending: (pending) => setBusyId(pending ? owner.id : null),
+      run: async () => {
+        const result = await permanentlyDeleteOwner(owner.id, confirmation);
+        if ("error" in result) throw new Error(result.error);
+        return result;
+      },
+      success: (result) => result.cleanupPending ? "Owner deleted. File cleanup is queued." : "Owner permanently deleted",
+      refresh: router.refresh,
+    });
+  }
+
+  function deleteButton(owner: OwnerRow) {
+    return <button type="button" disabled={busyId !== null} onClick={() => deleteOwner(owner)}
+      className="min-h-11 rounded-lg border border-red-200 px-3 text-[13px] font-semibold text-red-700 disabled:opacity-50">
+      Delete permanently
+    </button>;
+  }
+
   return <div className="space-y-4">
     {pendingQr && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#EAF4FF] px-4 py-2 text-sm">
       <h2 className="font-semibold">Owner QR Verification · Pending review</h2>
@@ -170,6 +199,7 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive,
             {!owner.archived_at && <button type="button" aria-expanded={editing === owner.id} onClick={() => setEditing(editing === owner.id ? null : owner.id)} className={mobilePrimaryAction}>{editing === owner.id ? "Close edit" : "Edit"}</button>}
             {!owner.archived_at && <Link href={`/admin/owners/${owner.id}#payment-options`} className={mobileAction}>Review QR</Link>}
             {canArchive && <button type="button" disabled={busyId !== null} onClick={() => setArchived(owner, !owner.archived_at)} className={mobileAction}>{owner.archived_at ? "Restore" : "Archive"}</button>}
+            {canArchive && owner.archived_at && deleteButton(owner)}
           </div>
         </article>;
       })}
@@ -184,6 +214,7 @@ export function OwnerManager({ owners, customers, defaultCommission, canArchive,
             <p className="mt-1 text-xs text-[#68778c]">Archived {new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" }).format(new Date(owner.archived_at!))}</p>
           </div>
           {canArchive && <button type="button" disabled={busyId !== null} onClick={() => setArchived(owner, false)} className="rounded-lg border border-[#dbe4fb] px-3 py-2 text-xs font-semibold text-[#4568bd] disabled:opacity-50">{busyId === owner.id ? "Restoring…" : "Restore owner"}</button>}
+          {canArchive && deleteButton(owner)}
         </li>)}
       </ul> : <p className="rounded-xl border border-[#e7ecf3] bg-white p-8 text-center text-sm text-[#68778c]">No archived owners match.</p>
     ) : filtered.length ? <div className="overflow-x-auto rounded-xl border border-[#e7ecf3] bg-white shadow-[0_2px_6px_rgba(20,42,78,.025)]"><table className="w-full min-w-[1100px] text-left"><thead className="bg-[#f9fafc] text-[9px] font-medium uppercase tracking-wide text-[#8d99aa]"><tr><th className="px-4 py-3">Business / account</th><th className="px-3 py-3">Contact phone</th><th className="px-3 py-3">Commission</th><th className="px-3 py-3">Access</th><th className="px-3 py-3">Payment options</th><th className="px-3 py-3">Update</th></tr></thead><tbody className="divide-y divide-[#f0f2f6]">{filtered.map((owner) => { const draft = draftFor(owner); return <tr key={owner.id} className="align-middle"><td className="px-4 py-3.5"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#edf2ff] text-[#4c6fc9]"><Store size={15}/></span><div><input aria-label="Business name" value={draft.business_name} onChange={(event) => setDrafts((current) => ({ ...current, [owner.id]: { ...draft, business_name: event.target.value } }))} className="w-48 border-0 bg-transparent text-[11px] font-semibold text-[#43536a] outline-none focus:underline"/><p className="mt-0.5 text-[9px] text-[#8b97a8]">{owner.profile?.full_name || "Owner"} · {owner.profile_id.slice(0, 8)}</p></div></div></td><td className="px-3 py-3.5"><input aria-label="Contact phone" value={draft.contact_phone} onChange={(event) => setDrafts((current) => ({ ...current, [owner.id]: { ...draft, contact_phone: event.target.value } }))} placeholder="Phone" className="h-8 w-32 rounded-md border border-[#e3e8ef] px-2 text-[10px] text-[#56657b]"/></td><td className="px-3 py-3.5"><div className="flex items-center gap-1"><input aria-label="Commission rate percent" type="number" min="0" max="100" step="0.1" value={Number(draft.commission_rate) * 100} onChange={(event) => setDrafts((current) => ({ ...current, [owner.id]: { ...draft, commission_rate: String(Number(event.target.value) / 100) } }))} className="h-8 w-16 rounded-md border border-[#e3e8ef] px-2 text-[10px] text-[#56657b]"/><span className="text-[10px] text-[#8793a3]">%</span></div></td><td className="px-3 py-3.5"><div className="flex items-center gap-2"><AdminStatus status={owner.is_active ? "active" : "inactive"}/><button disabled={busyId === owner.id} onClick={() => toggleOwner(owner)} className="text-[9px] font-semibold text-[#4e6fc4]">{owner.is_active ? "Deactivate" : "Activate"}</button></div></td><td className="px-3 py-3.5"><div className="flex flex-col items-start gap-1"><span className="text-xs font-medium">{owner.payment_options.filter(option => option.is_active && option.verified).length} verified options</span><Link href={`/admin/owners/${owner.id}`} className="text-[9px] font-semibold text-[#4e6fc4] hover:underline">Review payment</Link></div></td><td className="px-3 py-3.5"><button disabled={busyId === owner.id} onClick={() => saveOwner(owner)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#dbe4fb] bg-[#f7f9ff] px-2.5 text-[10px] font-semibold text-[#4568bd] disabled:opacity-50">{busyId === owner.id && <LoaderCircle size={12} className="animate-spin"/>}Save</button>{canArchive && <button type="button" disabled={busyId !== null} onClick={() => setArchived(owner, true)} className="ml-2 rounded-lg border border-red-200 px-2.5 py-2 text-[10px] font-semibold text-red-700 disabled:opacity-50">Archive owner</button>}</td></tr>; })}</tbody></table></div> : <div className="rounded-xl border border-[#e7ecf3] bg-white px-6 py-14 text-center"><Store size={22} className="mx-auto text-[#94a1b2]"/><h2 className="mt-3 text-sm font-semibold text-[#43536a]">No owners found</h2><p className="mt-1 text-xs text-[#8793a3]">Add an owner or adjust your search.</p></div>}

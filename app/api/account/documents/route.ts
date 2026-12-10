@@ -90,9 +90,9 @@ export async function POST(request: Request) {
     const { data: saved, error: profileUpdateError } = await (previousPath == null
       ? update.is(column, null)
       : update.eq(column, previousPath)).select("id").maybeSingle();
-    if (profileUpdateError) throw profileUpdateError;
-    if (!saved) {
+    if (profileUpdateError || !saved) {
       await bucket.remove([path]);
+      if (profileUpdateError) throw profileUpdateError;
       return NextResponse.json({ error: "This document was updated elsewhere. Refresh and try again." }, { status: 409 });
     }
 

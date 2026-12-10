@@ -1,1 +1,1 @@
-{"crons":[{"path":"/api/admin-alerts/digest","schedule":"0 0 * * *"},{"path":"/api/cron/owner-application-selfies","schedule":"30 1 * * *"}]}
+{"crons":[{"path":"/api/admin-alerts/digest","schedule":"0 0 * * *"},{"path":"/api/cron/owner-application-selfies","schedule":"30 1 * * *"},{"path":"/api/cron/owner-deletion-cleanup","schedule":"0 2 * * *"}]}

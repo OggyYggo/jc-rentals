@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { AdminFilterChips, AdminStatus, mobileAction } from "@/components/admin/ui";
+import { permanentlyDeleteCustomer } from "@/app/admin/customers/delete-actions";
 
 export type AdminCustomer = { bookingCount?: number; selfie?: { revision: string; status: string }; id: string; full_name: string; phone: string | null; verification: string; customer_archived_at: string | null; verification_rejection_reason: string | null; created_at: string; license_path: string | null; id_path: string | null; license_declared_classes: string[]; license_classes: string[] };
 
@@ -44,6 +45,24 @@ export function CustomerManager({ initialFilter = "all", customers, canReject, c
         if (error) throw error;
       },
       success: archived ? "Customer archived" : "Customer restored",
+      refresh: router.refresh,
+    });
+  }
+
+  function deleteCustomer(customer: AdminCustomer) {
+    return runWithAlerts({
+      confirm: {
+        title: "Permanently delete this customer?",
+        text: `${customer.full_name || "This customer"}’s login, profile, and verification files will be removed. This cannot be undone.`,
+        confirmText: "Delete permanently",
+        danger: true,
+      },
+      setPending: (pending) => setBusy(pending ? customer.id : ""),
+      run: async () => {
+        const result = await permanentlyDeleteCustomer(customer.id);
+        if ("error" in result) throw new Error(result.error);
+      },
+      success: "Customer permanently deleted",
       refresh: router.refresh,
     });
   }
@@ -98,6 +117,7 @@ export function CustomerManager({ initialFilter = "all", customers, canReject, c
       {c.id_path ? <button type="button" className="min-h-9 text-blue-800 underline" onClick={event => openDialog(event.currentTarget, c, "id", false)}>ID</button> : <span className="self-center">No ID</span>}{c.selfie && <button type="button" className="min-h-9 text-blue-800 underline" onClick={event => openDialog(event.currentTarget, c, "selfie", false)}>Selfie · {c.selfie.status === "pending" ? "Review" : c.selfie.status}</button>}</div></td><td className="px-4 py-3 max-lg:hidden!">{licenseControls(c)}</td><td className="px-4 py-3"><span className="hidden lg:inline"><AdminStatus status={c.verification}/></span>{c.verification === "rejected" && c.verification_rejection_reason && <p className="mt-1 whitespace-pre-wrap break-words">{c.verification_rejection_reason}</p>}</td><td className="px-4 py-3"><div className="flex flex-wrap gap-2">{showArchived ? <>
         {c.customer_archived_at && <span className="w-full text-[10px]">Archived {formatDate(c.customer_archived_at)}</span>}
         {canArchive && <button type="button" disabled={!!busy} onClick={() => setArchived(c, false)} className="rounded-md border border-[#dbe4fb] px-2 py-1 text-[10px] font-semibold text-[#4568bd] disabled:opacity-40">Restore customer</button>}
+        {canArchive && (c.bookingCount ?? 0) === 0 && <button type="button" disabled={!!busy} onClick={() => deleteCustomer(c)} className="rounded-md border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 disabled:opacity-40">Delete permanently</button>}
       </> : <>{c.license_path || c.id_path || c.verification === "pending" ? <button type="button"
         onClick={event => openDialog(event.currentTarget, c, c.license_path || !c.id_path ? "license" : "id", true)}
         className="min-h-9 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-blue-600"><span className="lg:hidden">Review documents</span><span className="hidden lg:inline">Review</span></button>

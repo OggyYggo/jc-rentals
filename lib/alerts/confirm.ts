@@ -9,9 +9,10 @@ export type Confirmation = {
   confirmText: string;
   cancelText?: string;
   danger?: boolean;
+  requiredText?: string;
 };
 
-export async function confirmAction({ title, text, confirmText, cancelText = "Cancel", danger = false }: Confirmation) {
+export async function confirmAction({ title, text, confirmText, cancelText = "Cancel", danger = false, requiredText }: Confirmation) {
   const Swal = await loadSwal();
   const theme = alertTheme();
   const result = await openDialog(Swal, {
@@ -25,6 +26,11 @@ export async function confirmAction({ title, text, confirmText, cancelText = "Ca
     cancelButtonText: cancelText,
     focusCancel: danger,
     focusConfirm: !danger,
+    input: requiredText ? "text" : undefined,
+    inputLabel: requiredText ? `Type ${requiredText} to confirm` : undefined,
+    inputValidator: requiredText
+      ? (value: string) => value === requiredText ? undefined : `Type ${requiredText} exactly as shown.`
+      : undefined,
   }).result;
   return result.isConfirmed;
 }
