@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AdminFilterChips, AdminStatus, adminMoney, mobileCard, peso } from "@/components/admin/ui";
 
-export type AdminBooking = { cancellation_policy_version: string | null; cancellation_policy_accepted_at: string | null; refund_amount: number; cancel_free_until: string | null; cancel_fee_percent: number | null; cancelled_by_role: string | null; canceller: { full_name: string } | null; cancel_kind: string | null; cancel_fee_amount: number; id: string; reference: string; status: string; payment: string; start_date: string; end_date: string; total_price: number; commission_amount: number; created_at: string; customer: { full_name: string; phone: string | null } | null; owner: { business_name: string } | null; car: { brand: string; model: string; plate_number: string | null } | null };
+export type AdminBooking = { cancellation_policy_version: string | null; cancellation_policy_accepted_at: string | null; refund_amount: number; cancel_free_until: string | null; cancel_fee_percent: number | null; cancelled_by_role: string | null; canceller: { full_name: string } | null; cancel_kind: string | null; cancel_fee_amount: number; id: string; reference: string; status: string; payment: string; start_date: string; end_date: string; days: number; daily_rate: number; list_daily_rate: number; tier_min_days: number | null; price_adjusted_at: string | null; agent_id: string | null; total_price: number; commission_amount: number; created_at: string; customer: { full_name: string; phone: string | null } | null; owner: { business_name: string } | null; car: { brand: string; model: string; plate_number: string | null } | null };
 
 function formatDate(value: string) { return new Intl.DateTimeFormat("en-PH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(value)); }
 
@@ -61,6 +61,7 @@ export function BookingManager({ bookings, initialReference = "" }: { bookings: 
         <p className="mt-1">{b.customer?.full_name || "Customer"}{b.car && ` · ${b.car.brand} ${b.car.model}`}</p>
         <p className="mt-1 text-[#5B6F89]">{b.owner?.business_name || "Unassigned"}</p>
         <p className="mt-2 flex flex-wrap justify-between gap-2"><span>{b.start_date} to {b.end_date}</span><strong>{adminMoney(Number(b.total_price))}</strong></p>
+        {!b.agent_id && b.list_daily_rate !== b.daily_rate && <p className="text-xs text-[#5B6F89]">Normal price {adminMoney(Number(b.list_daily_rate))} · {b.price_adjusted_at ? "adjusted by owner" : `${b.tier_min_days}+ day price`}</p>}
         <details className="mt-3 border-t border-[#E3EEF9]">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-semibold text-[#0A47B1]">Booking details <span aria-hidden>⌄</span></summary>
           <div className="space-y-2 pb-1 text-[13px] text-[#5B6F89]">

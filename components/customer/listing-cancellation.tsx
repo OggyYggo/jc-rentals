@@ -1,18 +1,15 @@
-import { cancellationRule, formatCutoff, refundMoney, refundOwnerCopy } from "@/lib/cancellation";
+import { cancellationPreview, cancellationRule, formatCutoff, refundMoney, refundOwnerCopy } from "@/lib/cancellation";
 
 export function ListingCancellation({ start, hours, percent, pickupHour, reservation, withDriver, pickup }: {
   start?: string; hours: number; percent: number; pickupHour: number; reservation: number; withDriver?: boolean; pickup?: string;
 }) {
-  const time = withDriver ? pickup : `${String(pickupHour).padStart(2, "0")}:00`;
-  const deadline = start && time ? new Date(Date.parse(`${start}T${time}:00+08:00`) - hours * 3_600_000) : null;
-  const fee = Math.round(reservation * percent) / 100;
+  const { deadline, fee, refund } = cancellationPreview({
+    start, pickupTime: withDriver ? pickup : undefined, pickupHour: withDriver ? undefined : pickupHour, hours, reservation, percent,
+  });
   return <div className="space-y-2 text-sm">
     <p>{deadline ? `Free cancellation until ${formatCutoff(deadline.toISOString())}` : `Free cancellation until ${hours} hours before pickup`}</p>
-    <details>
-      <summary className="cursor-pointer font-semibold">Cancellation policy</summary>
-      <p className="mt-2">{cancellationRule(hours, percent)} If the owner cancels, the verified down payment is refunded in full.</p>
-      {reservation > 0 && <p className="mt-1">On an estimated down payment of {refundMoney(reservation)}, a late cancellation would keep {refundMoney(fee)} and refund {refundMoney(reservation - fee)}.</p>}
-      <p className="mt-1">{refundOwnerCopy}</p>
-    </details>
+    <p>{cancellationRule(hours, percent)} If the owner cancels, the verified down payment is refunded in full.</p>
+    {reservation > 0 && <p>On an estimated down payment of {refundMoney(reservation)}, a late cancellation would keep {refundMoney(fee)} and refund {refundMoney(refund)}.</p>}
+    <p>{refundOwnerCopy}</p>
   </div>;
 }

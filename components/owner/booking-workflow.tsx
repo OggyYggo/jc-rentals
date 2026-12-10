@@ -12,7 +12,11 @@ import Link from "next/link";
 import { Check, ChevronDown, CircleDollarSign, CircleX, LoaderCircle, RotateCcw, Truck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { paymentDate } from "@/lib/payment-format";
+import { toastSuccess } from "@/lib/alerts/toast";
 import { StatusPill, formatPeso, formatShortDate } from "@/components/owner/ui";
+import { Dialog, DialogPanel } from "@/components/ui/dialog";
+import { adjustmentQuote } from "@/lib/pricing";
+import { LockKeyhole, Tag } from "lucide-react";
 
 export type OwnerBooking = {
   id: string;
@@ -34,6 +38,17 @@ export type OwnerBooking = {
   amount_due_now: number;
   balance_at_pickup: number;
   mode: string;
+  days: number;
+  daily_rate: number;
+  list_daily_rate: number;
+  tier_min_days: number | null;
+  commission_rate: number;
+  deposit_fraction: number;
+  agent_id: string | null;
+  price_adjusted_at: string | null;
+  price_adjusted_from_daily_rate: number | null;
+  payment_submitted: boolean;
+  latest_customer_message: string | null;
   created_at: string;
   customer: { full_name: string; phone: string | null } | null;
   pickup_event?: { kind: string; created_at: string; staff_name?: string | null };
@@ -44,10 +59,11 @@ type StatusAction = "confirmed" | "rejected" | "picked_up" | "returned" | "compl
 const bookingSegments = ["Active", "Upcoming", "Past"] as const;
 type BookingSegment = (typeof bookingSegments)[number];
 
-export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBooking[]; todayManila: string }) {
+export function BookingWorkflow({ bookings, todayManila, feeMode = "commission" }: { bookings: OwnerBooking[]; todayManila: string; feeMode?: "commission" | "credits" }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<Record<string, string>>({});
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
   const [segment, setSegment] = useState<BookingSegment>("Active");
   const matchesSegment = (booking: OwnerBooking) => {
     const past = ["returned", "completed", "cancelled", "rejected", "expired"].includes(booking.status);
@@ -125,6 +141,21 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
     return <div className="flex flex-wrap items-center gap-2">{actionsFor(booking)}{["awaiting_payment", "payment_review", "confirmed"].includes(booking.status) && <ActionButton disabled={busyId === booking.id} tone="red" onClick={() => cancelBooking(booking)}>Cancel booking</ActionButton>}{booking.start_date <= todayManila && ["awaiting_payment", "payment_review", "confirmed"].includes(booking.status) && <ActionButton disabled={busyId === booking.id} tone="red" onClick={() => cancelBooking(booking, "no_show")}>Customer didn’t show up</ActionButton>}{booking.payment !== "paid" && ["confirmed", "picked_up"].includes(booking.status) && <><select aria-label="Payment method" value={paymentMethods[booking.id] ?? "cash"} onChange={(event) => setPaymentMethods((current) => ({ ...current, [booking.id]: event.target.value }))} className="h-8 rounded-lg border border-[#e1e7ef] bg-white px-2 text-[10px] text-[#5e6e83]"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select><ActionButton disabled={busyId === booking.id} tone="green" onClick={() => markPaid(booking)}>{busyId === booking.id ? <LoaderCircle size={12} className="animate-spin"/> : <CircleDollarSign size={13}/>}Mark payment received</ActionButton></>}</div>;
   }
 
+  function priceAdjustment(booking: OwnerBooking) {
+    if (booking.agent_id) return null;
+    const normalPrice = booking.list_daily_rate > 0 && booking.list_daily_rate !== booking.daily_rate
+      ? <p className="mt-1 text-xs text-slate-500">Normal price {formatPeso(Number(booking.list_daily_rate))} · {booking.price_adjusted_at ? "adjusted by owner" : `${booking.tier_min_days ?? booking.days}+ day price`}</p>
+      : null;
+    if (!(["awaiting_payment", "payment_review"].includes(booking.status))) return normalPrice;
+    if (booking.payment_submitted || booking.status === "payment_review") return <div>{normalPrice}<div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><button type="button" disabled className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 font-semibold text-slate-500"><LockKeyhole size={14}/>Adjust price</button><p className="mt-1">The customer already sent a payment, so the price can no longer be changed.</p></div></div>;
+    return <div>{normalPrice}<div className="mt-3 rounded-lg border border-[#D6E6F7] bg-[#F3F9FF] p-3">
+      {booking.latest_customer_message && <p className="mb-2 break-words text-xs text-[#5B6F89]"><span className="font-semibold">Latest customer message:</span> {booking.latest_customer_message}</p>}
+      <p className="text-xs text-[#5B6F89]">You can lower the price until the customer pays.</p>
+      <button type="button" onClick={() => setAdjustingId(booking.id)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#0A47B1] px-3 text-sm font-semibold text-white"><Tag size={15}/>Adjust price</button>
+      {adjustingId === booking.id && <PriceAdjustmentSheet booking={booking} feeMode={feeMode} onClose={() => setAdjustingId(null)} onSuccess={() => { setAdjustingId(null); router.refresh(); }}/ >}
+    </div></div>;
+  }
+
   function pickupLabel(booking: OwnerBooking) {
     const event = booking.pickup_event;
     if (!event) return null;
@@ -175,8 +206,9 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
               <p className="mt-1 break-words">{[booking.pickup_location, booking.pickup_time?.slice(0, 5)].filter(Boolean).join(" · ")}</p>
               {booking.itinerary_notes && <p className="mt-1 whitespace-pre-wrap break-words">{booking.itinerary_notes}</p>}
             </div>}
+            {priceAdjustment(booking)}
             <div className="[&_button]:min-h-11 [&_button]:text-xs [&_select]:min-h-11 [&_select]:text-xs [&:not(:has(a,button,select))]:hidden">
-              <Link href={`/owner/messages/${booking.id}`} className="mb-2 inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Message customer</Link>
+              <Link href={`/owner/messages/${booking.id}`} className="mb-2 inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Reply to {booking.customer?.full_name || "customer"}</Link>
               {bookingControls(booking)}
             </div>
           </div>
@@ -185,11 +217,53 @@ export function BookingWorkflow({ bookings, todayManila }: { bookings: OwnerBook
       <div className="hidden sm:contents"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold text-[#33445b]">{booking.customer?.full_name || "Customer"}</h2><StatusPill status={booking.status}/></div><p className="mt-1 text-[10px] text-[#8b97a8]">{booking.reference} · Request received {new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" }).format(new Date(booking.created_at))}</p><CopyButton value={booking.reference} label="Copy reference" />{pickupLabel(booking)}</div><div className="text-left sm:text-right"><p className="text-[9px] text-[#8b97a8]">Booking total</p><p className="mt-0.5 text-sm font-semibold text-[#33445b]">{formatPeso(Number(booking.total_price))}</p><p className="text-[9px] text-[#8793a3]">Net {formatPeso(Number(booking.owner_earnings))}</p></div></div>
       <div className="mt-4 grid gap-4 border-t border-[#edf0f4] pt-4 sm:grid-cols-3"><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Vehicle</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{booking.car ? `${booking.car.brand} ${booking.car.model}` : "Vehicle"}</p><p className="mt-0.5 text-[9px] text-[#8995a6]">{booking.car?.plate_number || (booking.mode === "self_drive" ? "Self drive" : "With driver")}</p></div><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Rental dates</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{formatShortDate(booking.start_date)}</p><p className="mt-0.5 text-[9px] text-[#8995a6]">through {formatShortDate(booking.end_date)}</p></div><div><p className="text-[9px] font-medium uppercase tracking-wide text-[#9aa4b2]">Customer contact</p><p className="mt-1 text-[11px] font-medium text-[#4c5c72]">{booking.customer?.phone || "No phone on profile"}</p><p className="mt-0.5 text-[9px] text-[#8995a6] capitalize">Payment {booking.payment}</p></div></div>
       {(booking.pickup_location || booking.pickup_time || booking.itinerary_notes) && <div className="mt-3 rounded-lg bg-[#f8faff] px-3.5 py-3"><p className="text-[9px] font-semibold uppercase tracking-wide text-[#8390a3]">Pickup and itinerary</p><p className="mt-1 text-[10px] text-[#4c5c72]">{[booking.pickup_location, booking.pickup_time ? `Pickup ${booking.pickup_time.slice(0, 5)}` : null].filter(Boolean).join(" · ") || "No pickup details"}</p>{booking.itinerary_notes && <p className="mt-1 whitespace-pre-wrap text-[10px] leading-4 text-[#6c7a8e]">{booking.itinerary_notes}</p>}</div>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] pt-3"><div className="flex flex-wrap items-center gap-2"><Link href={`/owner/messages/${booking.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Message customer</Link>{bookingControls(booking)}</div><p className="text-[9px] text-[#98a2b0]">Platform fee {formatPeso(Number(booking.commission_amount))}</p></div>
+      {priceAdjustment(booking)}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] pt-3"><div className="flex flex-wrap items-center gap-2"><Link href={`/owner/messages/${booking.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">Reply to {booking.customer?.full_name || "customer"}</Link>{bookingControls(booking)}</div><p className="text-[9px] text-[#98a2b0]">Platform fee {formatPeso(Number(booking.commission_amount))}</p></div>
       </div>
     </article>)}
   </div>;
 }
+
+function PriceAdjustmentSheet({ booking, feeMode, onClose, onSuccess }: {
+  booking: OwnerBooking;
+  feeMode: "commission" | "credits";
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [dailyRate, setDailyRate] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const quote = adjustmentQuote({ currentDailyRate: Number(booking.daily_rate), listDailyRate: Number(booking.list_daily_rate), newDailyRate: Number(dailyRate), days: booking.days, commissionRate: Number(booking.commission_rate), depositFraction: Number(booking.deposit_fraction), feeMode });
+  const rateText = (value: number) => formatPeso(value);
+  async function save() {
+    setError("");
+    if (!quote.valid) {
+      setError(quote.error === "NOT_LOWER" ? "Enter a lower price than the current price." : quote.error === "NOT_WHOLE_PESO" ? "Enter a whole-peso daily price." : "The price cannot be lower than half the normal price.");
+      return;
+    }
+    setBusy(true);
+    const { error: rpcError } = await createClient().rpc("owner_adjust_booking_price", { p_booking: booking.id, p_new_daily_rate: Number(dailyRate), p_reason: reason || null });
+    setBusy(false);
+    if (rpcError) { setError(rpcError.message); return; }
+    await toastSuccess(`Price lowered to ${rateText(Number(dailyRate))}`);
+    onSuccess();
+  }
+  return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}>
+    <DialogPanel className="max-h-[90dvh] space-y-4 overflow-y-auto font-body max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0 max-sm:w-full! max-sm:translate-x-0! max-sm:translate-y-0! max-sm:rounded-b-none! max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div><Dialog.Title className="font-heading text-lg font-bold">Lower the price</Dialog.Title><Dialog.Description className="mt-1 text-sm text-[#5B6F89]">Current price · {rateText(Number(booking.daily_rate))} per day for {booking.days} days</Dialog.Description></div>
+      <label className="block space-y-2 text-sm font-semibold">New price per day<input autoFocus type="number" min="1" step="1" value={dailyRate} onChange={event => setDailyRate(event.target.value)} className="min-h-12 w-full rounded-xl border border-[#D6E6F7] px-3 text-base"/></label>
+      <div className="flex flex-wrap gap-2">{[50,100,150].map(amount => <button key={amount} type="button" onClick={() => setDailyRate(String(Math.max(1, Number(booking.daily_rate) - amount)))} className="min-h-11 rounded-full border border-[#D6E6F7] px-3 text-sm font-semibold text-[#0A47B1]">−₱{amount}</button>)}</div>
+      <label className="block space-y-2 text-sm font-semibold">Reason <select value={reason} onChange={event => setReason(event.target.value)} className="min-h-11 w-full rounded-xl border border-[#D6E6F7] bg-white px-3"><option value="">Optional</option><option>Regular customer</option><option>Long stay</option><option>Other</option></select></label>
+      {Number(dailyRate) > 0 && <dl className="space-y-2 rounded-xl bg-[#F3F9FF] p-3 text-sm"><Row label="New total" value={rateText(quote.newTotal)}/><Row label="Customer saves" value={rateText(quote.saves)}/><Row label={`Platform fee (${Math.round(Number(booking.commission_rate) * 100)}%)`} value={rateText(quote.commission)}/><Row label="You receive" value={rateText(quote.ownerEarnings)}/><Row label="Down payment due" value={rateText(quote.amountDueNow)}/></dl>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <p className="text-xs text-[#5B6F89]">{booking.customer?.full_name || "The customer"} gets a message with the new amount. You can only lower the price, and only before the customer pays.</p>
+      <div className="flex gap-2 border-t border-[#EAF1F8] pt-3"><button type="button" disabled={busy} onClick={onClose} className="min-h-11 flex-1 rounded-full border border-[#D6E6F7] px-4 text-sm font-semibold">Cancel</button><button type="button" disabled={busy || !quote.valid} onClick={save} className="min-h-11 flex-1 rounded-full bg-[#0A47B1] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Lower the price"}</button></div>
+    </DialogPanel>
+  </Dialog.Root>;
+}
+
+function Row({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-3"><dt>{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>; }
 
 function StatusChip({ children }: { children: ReactNode }) {
   return <span className="inline-flex min-h-7 max-w-full items-center rounded-full bg-[#EAF4FF] px-2.5 py-1 text-[13px] font-semibold leading-4 text-[#0A3D91]">{children}</span>;

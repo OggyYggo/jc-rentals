@@ -14,9 +14,11 @@ import { useConnectionStatus } from "@/lib/connection/provider";
 import { connectionError, fetchWithTimeout, isOffline } from "@/lib/connection/request";
 import { SubmitButton } from "@/components/loading/SubmitButton";
 import { paymentPeso } from "@/lib/payment-format";
+import { type RateTier } from "@/lib/pricing";
 import { ownerDefaultSafetyDeposit, safetyDepositColumns, type OwnerSafetyDeposits } from "@/lib/owner-safety-deposits";
 import { makeShortCode } from "@/lib/promo/short-code";
 import { FleetList, fleetStatus } from "./fleet-list";
+import { CarRateTierEditor } from "./CarRateTierEditor";
 import { Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle } from "@/components/ui/attachment";
 
 export type OwnerCar = {
@@ -40,7 +42,7 @@ export type OwnerCar = {
   plan_hidden: boolean;
   allows_self_drive: boolean;
   allows_with_driver: boolean;
-  car_rates: { id: string; mode: "self_drive" | "with_driver"; daily_rate: number; deposit_amount: number; included_hours: number | null; overtime_per_hour: number | null; notes: string | null; fuel_policy: string | null; mileage_limit: string | null; minimum_age: number | null; license_required: boolean; fuel_included: boolean; driver_meals_included: boolean; accommodation_included: boolean; coverage_area: string | null }[];
+  car_rates: { id: string; mode: "self_drive" | "with_driver"; daily_rate: number; deposit_amount: number; included_hours: number | null; overtime_per_hour: number | null; notes: string | null; fuel_policy: string | null; mileage_limit: string | null; minimum_age: number | null; license_required: boolean; fuel_included: boolean; driver_meals_included: boolean; accommodation_included: boolean; coverage_area: string | null; car_rate_tiers: { min_days: number; daily_rate: number }[] }[];
   car_photos: { id: string; path: string; thumb_path: string | null; sort_order: number; publicUrl: string }[];
 };
 
@@ -64,6 +66,13 @@ function formFromCar(car: OwnerCar): CarForm {
   return { vehicle_type:car.vehicle_type ?? "car", engine_cc:car.engine_cc?.toString() ?? "", helmets_included:String(car.helmets_included ?? 0), brand: car.brand, model: car.model, year: car.year?.toString() ?? "", plate_number: car.plate_number ?? "", car_type: car.car_type ?? "Sedan", transmission: car.transmission ?? "Automatic", fuel_type: car.fuel_type ?? "Gasoline", seats: car.seats?.toString() ?? "5", description: car.description ?? "", is_active: car.is_active, self_drive: car.allows_self_drive, with_driver: car.allows_with_driver, self_rate: self?.daily_rate?.toString() ?? "", deposit_choice: self ? (self.deposit_amount > 0 ? "custom" : "none") : "default", deposit: self?.deposit_amount?.toString() ?? "", driver_rate: driver?.daily_rate?.toString() ?? "", included_hours: driver?.included_hours?.toString() ?? "10", overtime: driver?.overtime_per_hour?.toString() ?? "", fuel_policy: self?.fuel_policy ?? "Full-to-full", mileage_limit: self?.mileage_limit ?? "", minimum_age: self?.minimum_age?.toString() ?? "21", fuel_included: driver?.fuel_included ?? false, driver_meals_included: driver?.driver_meals_included ?? false, accommodation_included: driver?.accommodation_included ?? false, coverage_area: driver?.coverage_area ?? "" };
 }
 
+function tiersFromCar(car: OwnerCar | null): Record<"self_drive" | "with_driver", RateTier[]> {
+  return {
+    self_drive: (car?.car_rates.find(rate => rate.mode === "self_drive")?.car_rate_tiers ?? []).map(tier => ({ minDays: tier.min_days, dailyRate: Number(tier.daily_rate) })),
+    with_driver: (car?.car_rates.find(rate => rate.mode === "with_driver")?.car_rate_tiers ?? []).map(tier => ({ minDays: tier.min_days, dailyRate: Number(tier.daily_rate) })),
+  };
+}
+
 function PhotoPreview({ file }: { file: File }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -85,6 +94,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
   const [editing, setEditing] = useState<OwnerCar | null>(initialCar ?? null);
   const [isOpen, setIsOpen] = useState(initialOpen || Boolean(initialCar));
   const [form, setForm] = useState<CarForm>(() => initialCar ? formFromCar(initialCar) : blankForm);
+  const [rateTiers, setRateTiers] = useState<Record<"self_drive" | "with_driver", RateTier[]>>(() => tiersFromCar(initialCar ?? null));
   const [photos, setPhotos] = useState<File[]>([]);
   const [savedPhotos, setSavedPhotos] = useState<OwnerCar["car_photos"]>(() => [...(initialCar?.car_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order));
   const [draftCarId, setDraftCarId] = useState<string>();
@@ -128,6 +138,7 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
     setEditing(car);
     setPausedPhoto(false); setUncertainPhoto(false);
     setForm(car ? formFromCar(car) : blankForm);
+    setRateTiers(tiersFromCar(car));
     setPhotos([]);
     setSavedPhotos([...(car?.car_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order));
     setDraftCarId(undefined);
@@ -148,6 +159,23 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
     if (form.vehicle_type === "motorcycle") { if (Number(form.seats) < 1 || Number(form.seats) > 2) { setError("Motorcycles can have 1 or 2 passengers."); return; } if (!["Gasoline", "Electric"].includes(form.fuel_type)) { setError("Motorcycles must use gasoline or electric fuel."); return; } if (form.engine_cc && (Number(form.engine_cc) < 50 || Number(form.engine_cc) > 2000)) { setError("Engine size must be between 50 and 2,000 cc."); return; } }
     if (!form.self_drive && !form.with_driver) { setError("Select at least one rental mode."); return; }
     if ((form.self_drive && Number(form.self_rate) < 1) || (form.with_driver && Number(form.driver_rate) < 1)) { setError("Enter a daily rate for each enabled rental mode."); return; }
+    for (const mode of ["self_drive", "with_driver"] as const) {
+      if ((mode === "self_drive" && !form.self_drive) || (mode === "with_driver" && (!form.with_driver || form.vehicle_type === "motorcycle"))) continue;
+      const baseRate = Number(mode === "self_drive" ? form.self_rate : form.driver_rate);
+      const tiers = [...rateTiers[mode]].sort((a, b) => a.minDays - b.minDays);
+      if (tiers.length > 3 || tiers.some(tier => !Number.isInteger(tier.minDays) || tier.minDays < 2 || tier.minDays > 365 || !Number.isFinite(tier.dailyRate) || tier.dailyRate <= 0 || tier.dailyRate >= baseRate || Math.round(tier.dailyRate * 100) !== tier.dailyRate * 100)) {
+        setError(`Update the ${mode === "self_drive" ? "self-drive" : "with-driver"} discounts so each price is valid and below its normal price.`);
+        return;
+      }
+      if (tiers.some((tier, index) => index > 0 && tier.dailyRate >= tiers[index - 1].dailyRate)) {
+        setError("Update the discounts so each longer-rental price is lower than the previous one.");
+        return;
+      }
+      if (new Set(tiers.map(tier => tier.minDays)).size !== tiers.length) {
+        setError("Discount day counts must be unique.");
+        return;
+      }
+    }
     if (form.self_drive && form.deposit_choice === "custom" && (!Number.isFinite(Number(form.deposit)) || Number(form.deposit) <= 0 || Number(form.deposit) > 99_999_999.99)) {
       setError("Enter a valid safety deposit amount.");
       return;
@@ -197,9 +225,28 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
         const rates: Array<Record<string, unknown>> = [];
         if (form.self_drive) rates.push({ car_id: carId, mode: "self_drive", daily_rate: Number(form.self_rate), deposit_amount: depositAmount, fuel_policy: form.fuel_policy.trim() || null, mileage_limit: form.mileage_limit.trim() || null, minimum_age: form.minimum_age ? Number(form.minimum_age) : null, license_required: true });
         if (form.with_driver && form.vehicle_type !== "motorcycle") rates.push({ car_id: carId, mode: "with_driver", deposit_amount: 0, daily_rate: Number(form.driver_rate), included_hours: Number(form.included_hours || 10), overtime_per_hour: Number(form.overtime || 0), fuel_included: form.fuel_included, driver_meals_included: form.driver_meals_included, accommodation_included: form.accommodation_included, coverage_area: form.coverage_area.trim() || null, license_required: false });
-        if (rates.length) {
-          const { error: rateError } = await supabase.from("car_rates").upsert(rates, { onConflict: "car_id,mode" });
-          if (rateError) throw rateError;
+        for (const rate of rates) {
+          const mode = rate.mode as "self_drive" | "with_driver";
+          const currentRate = editing?.car_rates.find(item => item.mode === mode);
+          const saveTiers = async () => {
+            const { error: tierError } = await supabase.rpc("owner_replace_car_rate_tiers", {
+              p_car: carId,
+              p_mode: mode,
+              p_tiers: rateTiers[mode].map(tier => ({ min_days: tier.minDays, daily_rate: tier.dailyRate })),
+            });
+            if (tierError) throw tierError;
+          };
+          const saveRate = async () => {
+            const { error: rateError } = await supabase.from("car_rates").upsert([rate], { onConflict: "car_id,mode" });
+            if (rateError) throw rateError;
+          };
+          if (currentRate && Number(rate.daily_rate) < Number(currentRate.daily_rate)) {
+            await saveTiers();
+            await saveRate();
+          } else {
+            await saveRate();
+            await saveTiers();
+          }
         }
 
         for (const [index, file] of photos.entries()) {
@@ -342,11 +389,14 @@ export function CarManager({ cars, ownerId, safetyDeposits, initialOpen = false,
       <Field label="Description"><textarea value={form.description} onChange={(event) => update("description", event.target.value)} rows={2} placeholder="A few details customers should know..." className="w-full resize-y rounded-lg border border-[#dfe5ec] px-3 py-2 text-xs outline-none focus:border-[#94a9e9]"/></Field>
       <div id="vehicle-rates" tabIndex={-1} className="scroll-mt-24"><h3 className="mb-2 text-xs font-semibold text-[#45556c]">Rental modes and pricing</h3><div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-xl border border-[#e5eaf1] p-3.5"><Toggle checked={form.self_drive} onChange={(value) => update("self_drive", value)} label="Self drive"/><div className={`mt-3 grid grid-cols-2 gap-3 ${form.self_drive ? "" : "opacity-50"}`}><Field label="Daily rate (₱)"><input type="number" min="0" disabled={!form.self_drive} value={form.self_rate} onChange={(event) => update("self_rate", event.target.value)} className={inputClass}/></Field><Field label="Fuel policy"><input disabled={!form.self_drive} value={form.fuel_policy} onChange={(event) => update("fuel_policy", event.target.value)} placeholder="Full-to-full" className={inputClass}/></Field><Field label="Mileage limit"><input disabled={!form.self_drive} value={form.mileage_limit} onChange={(event) => update("mileage_limit", event.target.value)} placeholder="e.g. 200 km/day" className={inputClass}/></Field><Field label="Minimum driver age"><input type="number" min="18" disabled={!form.self_drive} value={form.minimum_age} onChange={(event) => update("minimum_age", event.target.value)} className={inputClass}/></Field><p className="flex items-center gap-2 text-[10px] text-[#69788e]"><input type="checkbox" checked disabled className="accent-[#2457d6]"/>Valid license required</p></div>
+          {form.self_drive && <CarRateTierEditor mode="self_drive" basePrice={Number(form.self_rate)} tiers={rateTiers.self_drive} onChange={tiers => setRateTiers(current => ({ ...current, self_drive: tiers }))} disabled={busy}/>}
           {form.self_drive && <VehicleSafetyDeposit
             amount={form.deposit} choice={form.deposit_choice} defaultAmount={ownerDefaultSafetyDeposit(safetyDeposits, form.vehicle_type)}
             onAmount={value => update("deposit", value)} onChoice={value => update("deposit_choice", value)} />}
         </div>
-        <div className={`rounded-xl border border-[#e5eaf1] p-3.5 ${form.vehicle_type === "motorcycle" ? "hidden" : ""}`}><Toggle checked={form.with_driver} onChange={(value) => update("with_driver", value)} label="With driver"/><div className={`mt-3 grid grid-cols-2 gap-2 ${form.with_driver ? "" : "opacity-50"}`}><Field label="Daily rate (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.driver_rate} onChange={(event) => update("driver_rate", event.target.value)} className={inputClass}/></Field><Field label="Hours included"><input type="number" min="1" disabled={!form.with_driver} value={form.included_hours} onChange={(event) => update("included_hours", event.target.value)} className={inputClass}/></Field><Field label="Overtime / hr (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.overtime} onChange={(event) => update("overtime", event.target.value)} className={inputClass}/></Field><Field label="Coverage area"><input disabled={!form.with_driver} value={form.coverage_area} onChange={(event) => update("coverage_area", event.target.value)} placeholder="e.g. Bohol Island" className={inputClass}/></Field>{[["fuel_included", "Fuel included"], ["driver_meals_included", "Driver meals included"], ["accommodation_included", "Accommodation included"]].map(([key, label]) => <label key={key} className="flex items-center gap-2 text-[10px] text-[#69788e]"><input type="checkbox" disabled={!form.with_driver} checked={form[key as "fuel_included" | "driver_meals_included" | "accommodation_included"]} onChange={(event) => update(key as "fuel_included" | "driver_meals_included" | "accommodation_included", event.target.checked)} className="accent-[#2457d6]"/>{label}</label>)}</div><p className="mt-2 text-[9px] text-[#8995a6]">No driver license is needed for this rental mode.</p></div>
+        <div className={`rounded-xl border border-[#e5eaf1] p-3.5 ${form.vehicle_type === "motorcycle" ? "hidden" : ""}`}><Toggle checked={form.with_driver} onChange={(value) => update("with_driver", value)} label="With driver"/><div className={`mt-3 grid grid-cols-2 gap-2 ${form.with_driver ? "" : "opacity-50"}`}><Field label="Daily rate (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.driver_rate} onChange={(event) => update("driver_rate", event.target.value)} className={inputClass}/></Field><Field label="Hours included"><input type="number" min="1" disabled={!form.with_driver} value={form.included_hours} onChange={(event) => update("included_hours", event.target.value)} className={inputClass}/></Field><Field label="Overtime / hr (₱)"><input type="number" min="0" disabled={!form.with_driver} value={form.overtime} onChange={(event) => update("overtime", event.target.value)} className={inputClass}/></Field><Field label="Coverage area"><input disabled={!form.with_driver} value={form.coverage_area} onChange={(event) => update("coverage_area", event.target.value)} placeholder="e.g. Bohol Island" className={inputClass}/></Field>{[["fuel_included", "Fuel included"], ["driver_meals_included", "Driver meals included"], ["accommodation_included", "Accommodation included"]].map(([key, label]) => <label key={key} className="flex items-center gap-2 text-[10px] text-[#69788e]"><input type="checkbox" disabled={!form.with_driver} checked={form[key as "fuel_included" | "driver_meals_included" | "accommodation_included"]} onChange={(event) => update(key as "fuel_included" | "driver_meals_included" | "accommodation_included", event.target.checked)} className="accent-[#2457d6]"/>{label}</label>)}</div><p className="mt-2 text-[9px] text-[#8995a6]">No driver license is needed for this rental mode.</p>
+          {form.with_driver && <CarRateTierEditor mode="with_driver" basePrice={Number(form.driver_rate)} tiers={rateTiers.with_driver} onChange={tiers => setRateTiers(current => ({ ...current, with_driver: tiers }))} disabled={busy}/>}
+        </div>
       </div></div>
       <div id="vehicle-photos" tabIndex={-1} className="grid scroll-mt-24 gap-4 sm:grid-cols-[1fr_auto] sm:items-end"><Field label="Vehicle photos">
         <p className="mb-2 text-xs font-semibold">Photos: {savedPhotos.length + photos.length} of {MAX_CAR_PHOTOS} used</p>

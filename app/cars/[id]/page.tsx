@@ -1,4 +1,4 @@
-import { paymentProviders, type PaymentProvider } from "@/lib/payments/providers";
+import { type PaymentProvider } from "@/lib/payments/providers";
 import { JsonLd } from "@/components/seo/json-ld";
 import { defaultShareImage, publicMetadata } from "@/lib/site/public-metadata";
 import { SITE_URL } from "@/lib/site-url";
@@ -6,14 +6,13 @@ import { agentRefPattern } from "@/lib/agents/model";
 import { downPaymentQuote, paymentPeso, safetyDepositCopy } from "@/lib/payment-format";
 import { DateUpdateForm, ListingAvailabilityCalendar, ListingDatesConflict } from "@/components/booking/DateUpdateForm";
 import { BookingPickupStep } from "@/components/booking/BookingPickupStep";
-import { AvailabilityRetry, DateCalendarSkeleton } from "@/components/customer/rental-date-picker";
-import { SkeletonBlock } from "@/components/loading/PageSkeletons";
+import { AvailabilityRetry } from "@/components/customer/rental-date-picker";
 import { CANCELLATION_POLICY_VERSION } from "@/lib/policies/cancellation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ListingCancellation } from "@/components/customer/listing-cancellation";
+import { RentalTerms } from "@/components/customer/rental-terms";
+import { StayLongerPrices } from "@/components/customer/stay-longer-prices";
 import { readCancellationSettings } from "@/lib/cancellation-settings";
-import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -28,6 +27,7 @@ import { readAvailability } from "@/lib/cars/read-availability";
 import { CarPhotoCarousel } from "@/components/customer/car-photo-carousel";
 import { PublicFooter } from "@/components/public-footer";
 import { getPublicPromoCar, lowestDailyRate, normalizePromoAgentRef, publicPromoDailyRate } from "@/lib/promo/data";
+import { dailyRateFor, type RateTier } from "@/lib/pricing";
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   await connection();
@@ -63,11 +63,7 @@ function manilaToday() {
 function firstParam(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] : value; }
 
 export default function CarDetail(props: Props) {
-  return <Suspense fallback={<main aria-busy="true" className="mx-auto max-w-6xl space-y-4 px-5 py-6">
-    <SkeletonBlock className="aspect-[4/3] max-h-80 w-full"/>
-    <SkeletonBlock className="h-9 w-3/4"/>
-    <DateCalendarSkeleton/>
-  </main>}><CarDetailContent {...props} /></Suspense>;
+  return <CarDetailContent {...props} />;
 }
 
 import { PublicReviews } from "@/components/reviews/PublicReviews";
@@ -79,6 +75,7 @@ type CarRate = {
   overtime_per_hour: number | null; notes: string | null; fuel_policy: string | null;
   mileage_limit: string | null; minimum_age: number | null; license_required: boolean;
   fuel_included: boolean; driver_meals_included: boolean; accommodation_included: boolean; coverage_area: string | null;
+  car_rate_tiers: { min_days: number; daily_rate: number }[];
 };
 type Listing = {
   brand: string; model: string; year: number | null; car_type: string | null; vehicle_type: string;
@@ -107,9 +104,26 @@ async function CarDetailContent({ params, searchParams }: Props) {
   let car: Listing | null;
   try {
     db = await createClient();
-    const result = await createPublicServerClient().from("cars").select("*,car_photos(path,sort_order),car_rates(mode,daily_rate,included_hours,overtime_per_hour,deposit_amount,notes,fuel_policy,mileage_limit,minimum_age,license_required,fuel_included,driver_meals_included,accommodation_included,coverage_area)").eq("id", id).eq("is_active", true).maybeSingle<Listing>();
-    car = result.data;
-  } catch { notFound(); }
+    const publicDb = createPublicServerClient();
+    const result = await publicDb.from("cars").select("*,car_photos(path,sort_order),car_rates(mode,daily_rate,included_hours,overtime_per_hour,deposit_amount,notes,fuel_policy,mileage_limit,minimum_age,license_required,fuel_included,driver_meals_included,accommodation_included,coverage_area,car_rate_tiers(min_days,daily_rate))").eq("id", id).eq("is_active", true).maybeSingle<Listing>();
+    if (result.error) {
+      console.error(`Vehicle detail query failed: ${result.error.message} (code=${result.error.code || "none"}, status=${result.status})`);
+      // Keep vehicle details available while local PostgREST metadata or migrations lag.
+      const fallback = await publicDb.from("cars").select("*,car_photos(path,sort_order),car_rates(mode,daily_rate,included_hours,overtime_per_hour,deposit_amount,notes,fuel_policy,mileage_limit,minimum_age,license_required,fuel_included,driver_meals_included,accommodation_included,coverage_area)").eq("id", id).eq("is_active", true).maybeSingle();
+      if (fallback.error) {
+        console.error(`Vehicle fallback query failed: ${fallback.error.message} (code=${fallback.error.code || "none"}, status=${fallback.status})`);
+        throw new Error(`Could not load vehicle details: ${fallback.error.message}`);
+      }
+      if (!fallback.data) console.error("Vehicle detail fallback found no active listing for the requested ID");
+      car = fallback.data ? { ...fallback.data, car_rates: (fallback.data.car_rates ?? []).map((rate: Record<string, unknown>) => ({ ...rate, car_rate_tiers: [] })) } as Listing : null;
+    } else {
+      car = result.data;
+      if (!car) console.error("Vehicle detail query found no active listing for the requested ID");
+    }
+  } catch (error) {
+    console.error("Vehicle detail lookup could not start", error instanceof Error ? error.message : "unknown error");
+    throw error;
+  }
   if (!car) notFound();
   const pause = await db.rpc("bookings_are_paused");
   const bookingUnavailable = pause.error || typeof pause.data !== "boolean";
@@ -156,10 +170,13 @@ async function CarDetailContent({ params, searchParams }: Props) {
     .maybeSingle<{ agent_name: string; daily_rate: number }>() : null;
   if (quote?.error) throw new Error("Could not calculate this referral price.");
   const agent = quote?.data;
-  const dailyRate = rate ? Number(agent?.daily_rate ?? rate.daily_rate) : undefined;
+  const days = start && end ? rentalDays(start, end) : 0;
+  const rateTiers: RateTier[] = (rate?.car_rate_tiers ?? []).map(tier => ({ minDays: Number(tier.min_days), dailyRate: Number(tier.daily_rate) }));
+  const tierPrice = rate ? dailyRateFor(Number(rate.daily_rate), rateTiers, days) : { rate: 0, tier: null };
+  const dailyRate = rate ? Number(agent?.daily_rate ?? tierPrice.rate) : undefined;
+  const appliedTier = agent ? null : tierPrice.tier;
   const datePicker = { rate: dailyRate, agentRef: agent ? agentRef : undefined, path: `/cars/${id}`, from: start, to: end, mode: mode === "with_driver" ? "driver" : "self", pickup, today, through, periods };
 
-  const days = start && end ? rentalDays(start, end) : 0;
   const carListQuery = new URLSearchParams();
   if (start) carListQuery.set("from", start);
   if (end) carListQuery.set("to", end);
@@ -171,6 +188,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
   const photos = [...(car.car_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const photoUrls = photos.map((photo) => carPhotoUrl(photo.path)).filter((photo: string | null): photo is string => Boolean(photo));
   const vehicleName = [car.brand, car.model, car.year].filter(Boolean).join(" ");
+  const lowestModeTier = rateTiers.length ? [...rateTiers].sort((a, b) => a.dailyRate - b.dailyRate)[0] : null;
   const listingUrl = `${SITE_URL}/cars/${id}`;
   const lowestRate = lowestDailyRate(car, car.car_rates ?? []);
   const specs = car.vehicle_type === "motorcycle"
@@ -292,6 +310,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
         <h1 className="text-3xl font-semibold max-md:font-heading max-md:text-[28px] max-md:leading-tight max-md:font-bold md:text-4xl">{car.brand} {car.model}<span className="max-md:sr-only"> for rent in Bohol</span></h1>
         {agent && <p className="mt-2 inline-block rounded-full bg-[#EAF4FF] px-3 py-1 text-[13px] font-semibold text-[#0A3D91]">Booked through {agent.agent_name}</p>}
         <p className="mt-2 text-[13px] text-[#5B6F89]">{[car.year, ...specs].filter(Boolean).join(" · ")}</p>
+        {rate && lowestModeTier && !agent && <p className="mt-2 text-[13px] font-semibold text-[#0A3D91]">From {paymentPeso(lowestModeTier.dailyRate)} per day for {lowestModeTier.minDays} days or more</p>}
       </div>
     </div>
     <div className="mt-6 grid items-start gap-7 max-md:contents lg:grid-cols-[1.45fr_0.85fr]">
@@ -303,27 +322,9 @@ async function CarDetailContent({ params, searchParams }: Props) {
           <ListingAvailabilityCalendar {...datePicker}/>
         </section>
 
-        <details className="rounded-2xl border border-[#D6E6F7] bg-white px-4 max-md:order-5!">
-          <summary className="min-h-11 cursor-pointer py-3 font-heading font-semibold focus-visible:outline-2 focus-visible:outline-[#0A47B1]">Rental terms</summary>
-          <div className="space-y-3 pb-4 text-sm text-[#5B6F89]">
-            <ListingCancellation start={start} {...policy} reservation={reservation} withDriver={withDriver}/>
-            {rate && <>
-              <p>{rate.license_required ? "A valid driver’s license is required." : "A driver’s license is not required."}</p>
-              {!withDriver && <>
-                {rate.minimum_age && <p>Minimum driver age: {rate.minimum_age}.</p>}
-                {rate.fuel_policy && <p>Fuel: {rate.fuel_policy}.</p>}
-                {rate.mileage_limit && <p>Mileage: {rate.mileage_limit}.</p>}
-              </>}
-              {withDriver && <>
-                {rate.included_hours && <p>{rate.included_hours} hours included{rate.overtime_per_hour ? ` · ${paymentPeso(Number(rate.overtime_per_hour))} per extra hour` : ""}.</p>}
-                <p>Fuel {rate.fuel_included ? "included" : "not included"} · driver meals {rate.driver_meals_included ? "included" : "not included"} · accommodation {rate.accommodation_included ? "included" : "not included"}.</p>
-                {rate.coverage_area && <p>Coverage area: {rate.coverage_area}.</p>}
-              </>}
-              {rate.notes && <p>{rate.notes}</p>}
-            </>}
-            {paymentMethods.length > 0 && <p>Accepted payments · {paymentMethods.map(({ provider }) => paymentProviders[provider].label).join(", ")}</p>}
-          </div>
-        </details>
+        {!agent && rateTiers.length > 0 && <StayLongerPrices baseRate={Number(rate?.daily_rate ?? 0)} tiers={rateTiers} days={days}/>}
+
+        <RentalTerms start={start} {...policy} reservation={reservation} withDriver={withDriver} rate={rate} paymentMethods={paymentMethods}/>
         {car.description && <section className="rounded-2xl border border-blue-100 p-5">
           <h2 className="font-semibold">About this vehicle</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm">{car.description}</p>
         </section>}
@@ -353,6 +354,7 @@ async function CarDetailContent({ params, searchParams }: Props) {
           <dl className="space-y-2">
             {days > 0 && <>
               <div className="flex justify-between gap-3"><dt>{days} {days === 1 ? "day" : "days"} × {paymentPeso(dailyRate ?? 0)}</dt><dd>{paymentPeso(total)}</dd></div>
+              {appliedTier && <div className="rounded-lg bg-[#E3F7EA] px-3 py-2 text-[13px] font-semibold text-[#0B4A27]">You save {paymentPeso((Number(rate?.daily_rate ?? 0) - (dailyRate ?? 0)) * days)} with the {appliedTier.minDays}+ day price</div>}
               <div className="flex justify-between gap-3 font-semibold"><dt>Down payment ({Number(percent.toFixed(2))}%) · pay now</dt><dd>{paymentPeso(reservation)}</dd></div>
               <div className="flex justify-between gap-3 text-[#5B6F89]"><dt>Balance at pickup</dt><dd>{paymentPeso(balanceAtPickup)}</dd></div>
             </>}

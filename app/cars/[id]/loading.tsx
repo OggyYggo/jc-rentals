@@ -2,7 +2,7 @@ import { PublicFooter } from "@/components/public-footer";
 import { SkeletonBlock } from "@/components/loading/PageSkeletons";
 
 function BookingSummarySkeleton() {
-  return <aside aria-hidden="true" className="h-fit rounded-2xl border border-[#D6E6F7] bg-white p-5 shadow-[0_14px_38px_-28px_rgba(10,61,145,.5)] lg:sticky lg:top-24">
+  return <aside aria-hidden="true" className="h-fit min-w-0 rounded-2xl border border-[#D6E6F7] bg-white p-5 shadow-[0_14px_38px_-28px_rgba(10,61,145,.5)] lg:sticky lg:top-24">
     <SkeletonBlock className="h-5 w-40" />
     <div className="mt-4 grid grid-cols-2 gap-3">
       <SkeletonBlock className="h-[68px]" />
@@ -20,7 +20,7 @@ function BookingSummarySkeleton() {
 export default function Loading() {
   return <>
     <main aria-busy="true" aria-live="polite" className="theme-public min-h-screen bg-white px-5 py-8 text-[#0F2342] sm:px-8 md:py-12">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto min-w-0 max-w-6xl">
         <span className="sr-only">Loading car details…</span>
         <SkeletonBlock className="h-4 w-20" />
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
@@ -35,25 +35,23 @@ export default function Loading() {
           </div>
         </div>
 
-        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.45fr_0.85fr]">
-          <div className="space-y-6">
-            <div aria-hidden="true" className="grid grid-cols-2 gap-3">
-              <SkeletonBlock className="col-span-2 aspect-[4/3] rounded-2xl" />
-              <SkeletonBlock className="aspect-[4/3] rounded-2xl" />
-              <SkeletonBlock className="aspect-[4/3] rounded-2xl" />
+        <div className="mt-6 grid min-w-0 grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.85fr)]">
+          <div className="min-w-0 space-y-6">
+            <div aria-hidden="true" className="min-w-0">
+              <SkeletonBlock className="aspect-[4/3] w-full rounded-[22px] md:aspect-[16/9] md:rounded-2xl" />
             </div>
 
-            <section aria-hidden="true" className="rounded-2xl border border-[#D6E6F7] bg-white p-5">
+            <section aria-hidden="true" className="min-w-0 rounded-2xl border border-[#D6E6F7] bg-white p-5">
               <div className="flex items-center justify-between gap-3"><SkeletonBlock className="h-5 w-40" /><SkeletonBlock className="h-10 w-44 rounded-full" /></div>
               <SkeletonBlock className="mt-5 h-20 w-full rounded-xl" />
             </section>
 
-            <section aria-hidden="true" className="rounded-2xl border border-[#D6E6F7] bg-white p-5">
+            <section aria-hidden="true" className="min-w-0 rounded-2xl border border-[#D6E6F7] bg-white p-5">
               <SkeletonBlock className="h-5 w-32" />
               <SkeletonBlock className="mt-4 h-[310px] w-full rounded-xl" />
             </section>
 
-            <section aria-hidden="true" className="rounded-2xl border border-[#D6E6F7] bg-white p-5">
+            <section aria-hidden="true" className="min-w-0 rounded-2xl border border-[#D6E6F7] bg-white p-5">
               <SkeletonBlock className="h-5 w-28" />
               <SkeletonBlock className="mt-4 h-4 w-full" />
               <SkeletonBlock className="mt-2 h-4 w-5/6" />

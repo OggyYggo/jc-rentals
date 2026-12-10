@@ -17,6 +17,22 @@ export function refundMoney(amount: number) {
   return new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(amount);
 }
 
+export function cancellationPreview({ start, pickupTime, pickupHour, hours, reservation, percent }: {
+  start?: string;
+  pickupTime?: string;
+  pickupHour?: number;
+  hours: number;
+  reservation: number;
+  percent: number;
+}) {
+  const time = pickupTime ?? (pickupHour == null ? "" : `${String(pickupHour).padStart(2, "0")}:00`);
+  const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+  const deadlineTimestamp = start && validTime ? Date.parse(`${start}T${time}:00+08:00`) - hours * 3_600_000 : Number.NaN;
+  const deadline = Number.isFinite(deadlineTimestamp) ? new Date(deadlineTimestamp) : null;
+  const fee = Math.round(reservation * percent) / 100;
+  return { deadline, fee, refund: reservation - fee };
+}
+
 export type CancellationSnapshot = {
   cancel_free_until: string | null;
   cancel_fee_percent: number | null;

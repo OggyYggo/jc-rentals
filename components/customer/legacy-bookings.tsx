@@ -18,7 +18,7 @@ export async function LegacyBookings({ searchParams, bookingId }: { searchParams
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const query = supabase.from("bookings").select("id, reference, mode, start_date, end_date, daily_rate, total_price, deposit_amount, amount_due_now, rental_starts_at, cancel_free_until, cancel_fee_percent, amount_paid_online, cancel_fee_amount, refund_amount, deposit_refund_status, status, payment, created_at, car:cars!bookings_car_id_fkey(brand,model,year,car_type)").eq("customer_id", user.id).order("created_at", { ascending: false });
+  const query = supabase.from("bookings").select("id, reference, mode, start_date, end_date, days, daily_rate, list_daily_rate, price_adjusted_at, price_adjusted_from_daily_rate, total_price, deposit_amount, amount_due_now, rental_starts_at, cancel_free_until, cancel_fee_percent, amount_paid_online, cancel_fee_amount, refund_amount, deposit_refund_status, status, payment, created_at, car:cars!bookings_car_id_fkey(brand,model,year,car_type)").eq("customer_id", user.id).order("created_at", { ascending: false });
   const { data, error } = await (bookingId ? query.eq("id", bookingId) : query);
   if (error) {
     console.error("Customer bookings query failed:", String(error), { message: error.message, code: error.code, details: error.details, hint: error.hint });

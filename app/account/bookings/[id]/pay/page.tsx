@@ -26,7 +26,7 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login");
   const { data: booking } = await db.from("bookings")
-    .select("id,reference,status,mode,agent_name,start_date,end_date,rental_starts_at,car:cars!bookings_car_id_fkey(brand,model),deposit_amount,payment_due_at,payment_resubmit_due_at,review_due_at,amount_due_now,balance_at_pickup,total_price,cancel_free_until,cancel_fee_percent,amount_paid_online")
+    .select("id,reference,status,mode,agent_name,start_date,end_date,days,daily_rate,list_daily_rate,price_adjusted_at,price_adjusted_from_daily_rate,rental_starts_at,car:cars!bookings_car_id_fkey(brand,model),deposit_amount,payment_due_at,payment_resubmit_due_at,review_due_at,amount_due_now,balance_at_pickup,total_price,cancel_free_until,cancel_fee_percent,amount_paid_online")
     .eq("id", id).eq("customer_id", user.id).maybeSingle();
   if (!booking) notFound();
   const [{ data: proofs, error: proofError }, { data: receipt }, { data: disputes }, { data: pickup }, { data: refund }] = await Promise.all([
@@ -57,6 +57,9 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
   const paymentDispute = inReview || (status === "awaiting_payment" && !proofError && (!available || proof?.status === "rejected")) || status === "expired";
   const refundDispute = refund?.status === "refunded";
   const hasDispute = (kind: string) => disputes?.some((dispute) => dispute.kind === kind && dispute.status === "open");
+  const adjusted = Boolean(booking.price_adjusted_at);
+  const oldDailyRate = Number(booking.list_daily_rate);
+  const oldTotal = oldDailyRate * Number(booking.days);
 
   const mobileCard = "mt-4 min-w-0 rounded-2xl border border-[#D6E6F7] bg-white p-4 md:hidden";
   const car = Array.isArray(booking.car) ? booking.car[0] : booking.car;
@@ -77,6 +80,13 @@ export default async function BookingPayPage({ params }: { params: Promise<{ id:
     {booking.agent_name && <p className="mt-3 rounded-xl bg-[#EAF4FF] p-3 text-sm font-semibold text-[#0A3D91]">
       Booked through {booking.agent_name} · Rental total {paymentPeso(booking.total_price)}
     </p>}
+    {adjusted && <section role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+      <h2 className="font-semibold">The owner lowered your price</h2>
+      <p className="mt-1">{paymentPeso(oldDailyRate)} per day · {booking.days} days <span className="line-through">{paymentPeso(oldTotal)}</span></p>
+      <p className="mt-1 text-lg font-bold">New total · {paymentPeso(booking.total_price)}</p>
+      <p>{paymentPeso(booking.daily_rate)} per day for {booking.days} days. You save {paymentPeso(oldTotal - Number(booking.total_price))}.</p>
+      {booking.status === "awaiting_payment" && <p className="mt-2">The down payment amount changed. Use the new amount when you send your payment.</p>}
+    </section>}
     {!available && !confirmed && !receipt && hasSafetyDeposit && <p className="mt-4 text-sm">Safety deposit · {paymentPeso(booking.deposit_amount)}. {safetyDepositCopy}</p>}
     {available && <>
       {proof?.status === "rejected" && <div className="rounded-lg bg-amber-50 p-3 text-sm">
