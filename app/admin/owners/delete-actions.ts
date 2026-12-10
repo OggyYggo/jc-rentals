@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAdminContext } from "@/lib/admin-context";
-import { cleanOwnerDeletionJobs } from "@/lib/owner-deletion-cleanup";
+import { cleanOwnerDeletionJobs } from "@/lib/account-deletion-cleanup";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function permanentlyDeleteOwner(id: string, confirmation: string): Promise<{ error: string } | { cleanupPending: boolean }> {

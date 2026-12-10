@@ -1,5 +1,5 @@
 import { secretsMatch } from "@/lib/admin-alerts/mail";
-import { cleanOwnerDeletionJobs } from "@/lib/owner-deletion-cleanup";
+import { cleanCustomerDeletionFiles, cleanOwnerDeletionJobs } from "@/lib/account-deletion-cleanup";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -9,7 +9,10 @@ export async function GET(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const admin = createAdminClient();
-  const result = admin ? await cleanOwnerDeletionJobs(admin).catch(() => null) : null;
-  if (!result) return Response.json({ error: "cleanup_unavailable" }, { status: 503 });
-  return Response.json(result);
+  if (!admin) return Response.json({ error: "cleanup_unavailable" }, { status: 503 });
+  const [owners, customers] = await Promise.all([
+    cleanOwnerDeletionJobs(admin).catch(() => null),
+    cleanCustomerDeletionFiles(admin).catch(() => null),
+  ]);
+  return Response.json({ owners, customers }, { status: owners && customers ? 200 : 503 });
 }
