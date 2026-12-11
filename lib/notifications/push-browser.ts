@@ -1,4 +1,5 @@
 import { fetchWithTimeout } from "@/lib/connection/request";
+import { ensureServiceWorker } from "@/lib/notifications/service-worker";
 
 export type DevicePushState = "mine" | "other" | "none";
 export type PushDevice = {
@@ -69,7 +70,10 @@ export async function subscribeBrowserPush(publicKey: string) {
   if (!publicKey) throw new PushRequestError(503);
   const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permission !== "granted") return null;
-  const registration = await navigator.serviceWorker.register("/sw.js");
+  const registration = await ensureServiceWorker();
+  if (!registration) return null;
+  // A new worker must activate before PushManager can subscribe this browser.
+  await navigator.serviceWorker.ready;
   const current = await registration.pushManager.getSubscription();
   if (current) return current;
   const padded = publicKey.padEnd(Math.ceil(publicKey.length / 4) * 4, "=").replace(/-/g, "+").replace(/_/g, "/");

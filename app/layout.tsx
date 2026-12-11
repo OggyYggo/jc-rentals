@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { SITE_URL } from "@/lib/site-url";
 import { Inter, Work_Sans } from "next/font/google";
 import "./globals.css";
@@ -8,6 +9,8 @@ import { Header } from "@/components/header";
 import { PushOptInPrompt } from "@/components/notifications/push-opt-in-prompt";
 import { NotificationSoundProvider } from "@/components/notifications/sound";
 import { TopProgressBar } from "@/components/loading/TopProgressBar";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { SWRegister } from "@/components/pwa/sw-register";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -19,7 +22,7 @@ const workSans = Work_Sans({
   subsets: ["latin"],
 });
 
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#0A47B1" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -34,7 +37,7 @@ export const metadata: Metadata = {
       { url: "/favicon.ico", type: "image/x-icon" },
       { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    apple: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
   },
   appleWebApp: { capable: true, title: "Kuyog Bohol", statusBarStyle: "default" },
 };
@@ -52,9 +55,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PageRefreshProvider>
             <Header connectionBanner={<OfflineBanner />} />
             <PageHeader surface="site" />
+            <Suspense fallback={null}><InstallPrompt /></Suspense>
             <NotificationSoundProvider>{children}</NotificationSoundProvider>
           </PageRefreshProvider>
           <PushOptInPrompt />
+          <SWRegister />
         </ConnectionProvider>
       </body>
     </html>
