@@ -1,3 +1,4 @@
+import { unavailableCars } from "@/lib/cars/unavailable";
 import { publicMetadata } from "@/lib/site/public-metadata";
 import { CarGrid } from "@/components/motion/CarGrid";
 import Link from "next/link";
@@ -85,12 +86,7 @@ export default async function CarsPage({ searchParams }: Props) {
     try {
       const db = await createClient();
       const ids = cars.map((car) => car.id);
-      const [{ data: blocks, error: blocksError }, { data: bookings, error: bookingsError }] = await Promise.all([
-        db.from("public_car_blocked_dates").select("car_id").in("car_id", ids).lte("start_date", search.to).gte("end_date", search.from),
-        db.from("public_car_booking_dates").select("car_id").in("car_id", ids).lte("start_date", search.to).gte("end_date", search.from),
-      ]);
-      if (blocksError || bookingsError) throw blocksError ?? bookingsError;
-      const unavailable = new Set([...(blocks ?? []), ...(bookings ?? [])].map((item) => item.car_id));
+      const unavailable = await unavailableCars(db, ids, search.from, search.to);
       cars = cars.filter((car) => !unavailable.has(car.id));
     } catch {
       loadError = true;

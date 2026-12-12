@@ -11,7 +11,10 @@ async function OwnerLayoutContent({ children, allowInactive }: { children: React
     supabase.rpc("my_booking_message_inbox"),
   ]);
   const unreadMessages = (inbox ?? []).reduce((sum: number, row: { unread_count: number }) => sum + Number(row.unread_count || 0), 0);
-  return <OwnerShell userId={user.id} email={user.email ?? "Owner"} businessName={owner.business_name} pendingBookings={pendingBookings} bookingRequests={bookingRequests ?? 0} unansweredReviews={reviews?.unanswered ?? 0} unreadMessages={unreadMessages}>{children}</OwnerShell>;
+  const launch = Date.parse(process.env.OWNER_PUBLIC_PAGE_LAUNCH ?? "2026-12-12T00:00:00+08:00");
+  const now = new Date().getTime();
+  const pageNew = launch <= now && now < launch + 14 * 86400000;
+  return <OwnerShell pageEntry={owner.is_active} pageNew={pageNew} userId={user.id} email={user.email ?? "Owner"} businessName={owner.business_name} pendingBookings={pendingBookings} bookingRequests={bookingRequests ?? 0} unansweredReviews={reviews?.unanswered ?? 0} unreadMessages={unreadMessages}>{children}</OwnerShell>;
 }
 
 function OwnerLoading() {

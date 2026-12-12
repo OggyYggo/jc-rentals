@@ -6,7 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { peso } from "@/lib/plans/breakEven";
 
 export default async function OwnerWelcomePage() {
-  const { owner, user } = await getOwnerContext();
+  const { owner, user, supabase } = await getOwnerContext();
+  const [{data:entitled},{data:vehicles}]=await Promise.all([supabase.rpc("owner_has_public_page",{p_owner:owner.id}),supabase.from("cars").select("id").eq("owner_id",owner.id).limit(1)]);
   const admin = createAdminClient();
   const { data: application } = admin ? await admin.from("owner_applications").select("preferred_plan").eq("user_id", user.id).eq("status", "approved").order("reviewed_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const preferredCode = application?.preferred_plan;
@@ -23,6 +24,7 @@ export default async function OwnerWelcomePage() {
       <p className="flex items-center gap-2"><CheckCircle2 size={17} className="text-green-700"/>Email verified and application approved</p>
       <p className="flex items-center gap-2"><Circle size={17} className="text-[#8793a3]"/>Top up credits before accepting bookings</p>
       <p className="flex items-center gap-2"><Circle size={17} className="text-[#8793a3]"/>Your car stays hidden until final review and publication</p>
+      {entitled && !!vehicles?.length && <Link className="flex min-h-11 items-center gap-2 text-blue-800 underline" href="/owner/public-page"><Circle size={17}/>Set up your public page</Link>}
     </div>
     {showActivation && <section className="mb-6 rounded-xl border border-[#cfe0f8] bg-white p-5"><p className="text-xs font-semibold uppercase tracking-wide text-[#2457d6]">Your chosen plan</p><h2 className="mt-2 text-xl font-semibold">Activate {preferredPlan.name}</h2><p className="mt-2 text-sm leading-6 text-[#68778c]">{peso(Number(preferredPlan.price_php))} per month · up to {preferredPlan.max_active_vehicles} vehicles · {Number(preferredPlan.commission_rate) * 100}% commission</p><Link href={`/owner/plan?choose=${encodeURIComponent(preferredPlan.code)}`} className="mt-4 inline-flex h-11 items-center justify-center rounded-lg bg-[#2457d6] px-4 text-sm font-semibold text-white">Go to Plan</Link></section>}
     <p className="mt-4 text-center text-xs text-[#718096]">You can review your balance in <Link href="/owner/credits" className="font-semibold text-[#2457d6] hover:underline">Credits</Link>.</p>

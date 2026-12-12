@@ -27,6 +27,8 @@ values (pg_temp.person(1),'price-owner@example.invalid','{"full_name":"Price own
 update public.profiles set role='owner' where id=pg_temp.person(1);
 insert into public.owners(id,profile_id,business_name)
 values (pg_temp.owner_id(1),pg_temp.person(1),'Price fixture');
+-- The active-car limit checks the effective plan as the listing owner.
+select pg_temp.claim(1);
 insert into public.cars(id,owner_id,brand,model)
 values (pg_temp.car_id(1),pg_temp.owner_id(1),'Fixture','Discount car');
 insert into public.car_rates(car_id,mode,daily_rate,deposit_amount)

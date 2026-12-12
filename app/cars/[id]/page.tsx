@@ -1,3 +1,4 @@
+import { PageAvatar } from "@/components/page-profile";
 import { type PaymentProvider } from "@/lib/payments/providers";
 import { JsonLd } from "@/components/seo/json-ld";
 import { defaultShareImage, publicMetadata } from "@/lib/site/public-metadata";
@@ -128,11 +129,12 @@ async function CarDetailContent({ params, searchParams }: Props) {
   const pause = await db.rpc("bookings_are_paused");
   const bookingUnavailable = pause.error || typeof pause.data !== "boolean";
   const bookingsPaused = pause.data === true;
-  const [reviewPage, acceptedProviders, distribution, reviewTags, reviewOwner] = await Promise.all([
+  const [reviewPage, acceptedProviders, distribution, reviewTags, listing, reviewOwner] = await Promise.all([
     publicReviewPage(db, id, "newest"),
     db.rpc("get_owner_accepted_providers", { p_owner_id: car.owner_id }),
     db.from("public_review_distribution").select("rating,total").eq("car_id", id),
     db.from("public_review_tags").select("tag,total").eq("car_id", id).order("total", { ascending: false }),
+    db.rpc("public_listing_owner",{p_car:id}),
     db.from("public_review_owners").select("business_name,rating_avg,rating_count").eq("car_id", id).maybeSingle(),
   ]);
   const paymentMethods = Array.isArray(acceptedProviders.data) ? acceptedProviders.data as { provider: PaymentProvider }[] : [];
@@ -329,7 +331,11 @@ async function CarDetailContent({ params, searchParams }: Props) {
           <h2 className="font-semibold">About this vehicle</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm">{car.description}</p>
         </section>}
         {reviewOwner.data && <section className="rounded-2xl border border-blue-100 p-5">
-          <h2 className="font-semibold">Rental owner</h2><p className="mt-2 break-words">{reviewOwner.data.business_name}</p>
+          <h2 className="font-semibold">Listed by</h2>
+          {listing.data?.slug ? <Link className="my-3 flex items-center gap-4 rounded-xl bg-blue-50 p-4" href={"/o/"+listing.data.slug+(agentRef?"?ref="+agentRef:"")}>
+            <PageAvatar page={listing.data}/><span className="min-w-0 wrap-anywhere"><strong>{listing.data.business_name}</strong><br/>
+            {listing.data.vehicles} vehicles in {listing.data.pickup_areas.join(", ") || "Bohol"}<br/><span className="font-semibold text-blue-800">See all vehicles from this owner &rarr;</span></span>
+          </Link> : <div className="my-3 flex items-center gap-4"><PageAvatar page={{business_name:listing.data?.business_name ?? reviewOwner.data.business_name,avatar_path:null}}/><span className="wrap-anywhere">{listing.data?.business_name ?? reviewOwner.data.business_name}<br/>Local owner in Bohol</span></div>}
           <RatingBadge average={Number(reviewOwner.data.rating_avg)} count={Number(reviewOwner.data.rating_count)}/>
         </section>}
         <PublicReviews key={id + ":" + reviewCount + ":" + reviewAverage} carId={id} count={reviewCount} average={reviewAverage}

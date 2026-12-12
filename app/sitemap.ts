@@ -44,7 +44,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!isSupabaseConfigured()) return staticEntries;
 
   try {
-    return [...staticEntries, ...await publicCarEntries()];
+    const cars = await publicCarEntries();
+    const db = createPublicServerClient();
+    const pages: MetadataRoute.Sitemap = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await db.rpc("public_page_index").range(offset, offset + 499);
+      if (error || !data) break;
+      for (const page of data) {
+        pages.push({ url: SITE_URL + "/o/" + page.slug, lastModified: page.updated_at, priority: 0.6 });
+      }
+      if (data.length < 500) break;
+    }
+    return [...staticEntries, ...cars, ...pages];
   } catch {
     return staticEntries;
   }

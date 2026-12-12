@@ -1,3 +1,4 @@
+import { PublicPageControls } from "@/components/admin/public-page-controls";
 import { ownerPaymentOptions, signPaymentQr } from "@/lib/payments/qr";
 import type { ManagedPaymentOption } from "@/lib/payments/providers";
 import { CancellationSettings } from "@/components/admin/cancellation-settings";
@@ -47,6 +48,7 @@ export default async function AdminOwnerPaymentPage({ params }: { params: Promis
 
   return <>
     <AdminHeading eyebrow="Owners" title={owner.business_name} description="Review payment options and configure booking eligibility, payment terms, and deposits." />
+    <PublicPageControls id={id}/>
     <AdminOwnerPaymentTerms owner={owner} options={options} readiness={readiness} />
     <CancellationSettings ownerId={id} hours={owner.cancellation_free_hours} percent={owner.cancellation_fee_percent}/>
     <EntityHistory entity="owner" id={id}/>

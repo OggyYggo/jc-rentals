@@ -22,7 +22,8 @@ const navItems = [
   { href: "/owner", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/owner/cars", label: "My cars", icon: CarFront },
   { href: "/owner/plan", label: "Plans and pricing", icon: BadgeDollarSign },
-  { href: "/owner/promote", label: "Promote", icon: Megaphone },
+  { href: "/owner/public-page", label: "My public page", icon: Megaphone },
+    { href: "/owner/promote", label: "Promote", icon: Megaphone },
   { href: "/owner/bookings", label: "Bookings", icon: CalendarDays },
   { href: "/owner/messages", label: "Messages", icon: MessageCircle },
   { href: "/owner/payments", label: "Payments", icon: CircleDollarSign },
@@ -38,13 +39,13 @@ const navItems = [
   { href: "/owner/agents", label: "Agents", icon: UsersRound },
 ];
 
-export function OwnerShell({ children, email, businessName, pendingBookings, bookingRequests, unansweredReviews, unreadMessages, userId }: { children: ReactNode; email: string; businessName: string; pendingBookings: number; bookingRequests: number; unansweredReviews: number; unreadMessages: number; userId: string }) {
+export function OwnerShell({ pageEntry, pageNew, children, email, businessName, pendingBookings, bookingRequests, unansweredReviews, unreadMessages, userId }: { pageEntry:boolean; pageNew:boolean; children: ReactNode; email: string; businessName: string; pendingBookings: number; bookingRequests: number; unansweredReviews: number; unreadMessages: number; userId: string }) {
   const pathname = usePathname();
 
   function navigation() {
-    return <nav className="space-y-1">{navItems.map(({ href, label, icon: Icon, exact }) => {
+    return <nav className="space-y-1">{navItems.filter(item=>pageEntry || item.href!=="/owner/public-page").map(({ href, label, icon: Icon, exact }) => {
       const active = exact ? pathname === href : pathname.startsWith(href);
-      return <Link key={href} href={href} className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition ${active ? "bg-[#edf2ff] text-[#2457d6]" : "text-[#65738a] hover:bg-[#f4f6fa] hover:text-[#34445b]"}`}><Icon size={17} strokeWidth={1.8}/>{label}{label === "Bookings" && <span className={`ml-auto rounded-md px-1.5 py-0.5 text-[9px] ${pendingBookings ? "bg-[#fff1e5] font-semibold text-[#a65d26]" : "bg-[#f0f3f8] text-[#718096]"}`}>{pendingBookings || "Manage"}</span>}{href === "/owner/messages" && unreadMessages > 0 && <span className="ml-auto rounded bg-red-600 px-2 text-xs text-white">{unreadMessages>9?"9+":unreadMessages}</span>}{href === "/owner/reviews" && unansweredReviews > 0 && <span className="ml-auto rounded bg-blue-50 px-2 text-xs">{unansweredReviews}</span>}</Link>;
+      return <Link key={href} href={href} className={`flex ${href==="/owner/public-page"?"h-11":"h-10"} items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition ${active ? "bg-[#edf2ff] text-[#2457d6]" : "text-[#65738a] hover:bg-[#f4f6fa] hover:text-[#34445b]"}`}><Icon size={17} strokeWidth={1.8}/>{label}{pageNew && href==="/owner/public-page" && <span className="rounded-full bg-blue-100 px-2 text-[13px] text-blue-900">New</span>}{label === "Bookings" && <span className={`ml-auto rounded-md px-1.5 py-0.5 text-[9px] ${pendingBookings ? "bg-[#fff1e5] font-semibold text-[#a65d26]" : "bg-[#f0f3f8] text-[#718096]"}`}>{pendingBookings || "Manage"}</span>}{href === "/owner/messages" && unreadMessages > 0 && <span className="ml-auto rounded bg-red-600 px-2 text-xs text-white">{unreadMessages>9?"9+":unreadMessages}</span>}{href === "/owner/reviews" && unansweredReviews > 0 && <span className="ml-auto rounded bg-blue-50 px-2 text-xs">{unansweredReviews}</span>}</Link>;
     })}</nav>;
   }
 
@@ -62,7 +63,7 @@ export function OwnerShell({ children, email, businessName, pendingBookings, boo
           <div className="flex items-center gap-3 sm:gap-5 max-lg:[&>div>button]:size-11 max-lg:[&>div>button]:focus-visible:outline-2 max-lg:[&>div>button]:focus-visible:outline-[#0A47B1]"><NotificationBell userId={userId}/><div className="hidden h-7 w-px bg-[#e8edf4] lg:block"/><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e9efff] text-[11px] font-semibold text-[#4567be]">{businessName.slice(0, 1).toUpperCase()}</span><div className="hidden lg:block"><p className="max-w-40 truncate text-[11px] font-semibold text-[#34445b]">{businessName}</p><p className="max-w-40 truncate text-[10px] text-[#8b97a8]">{email}</p></div><ChevronDown size={14} className="hidden text-[#8793a3] lg:block"/></div><SignOutForm className="hidden lg:block"><button className="text-[11px] font-medium text-[#738197] hover:text-[#2457d6]">Sign out</button></SignOutForm></div>
         </header><OfflineBanner /><PageHeader surface="workspace" /></div>
         <div className="mx-auto w-full max-w-[1440px] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-7 sm:pt-8 lg:pb-8">{children}</div>
-        <OwnerMobileNavigation key={pathname} pathname={pathname} businessName={businessName} email={email}
+        <OwnerMobileNavigation pageEntry={pageEntry} pageNew={pageNew} key={pathname} pathname={pathname} businessName={businessName} email={email}
           pendingBookings={pendingBookings} bookingRequests={bookingRequests} unansweredReviews={unansweredReviews} unreadMessages={unreadMessages} />
       </main>
     </div>

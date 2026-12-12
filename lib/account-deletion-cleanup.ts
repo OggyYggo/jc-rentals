@@ -17,7 +17,7 @@ async function removeFiles(admin: AdminClient, files: { bucket_id: string; name:
 const deletionJobs = z.array(z.object({
   owner_id: z.uuid(),
   files: z.array(z.object({
-    bucket_id: z.enum(["owner-qr", "topup-proofs", "owner-plan-proofs", "car-photos", "payment-proofs", "refund-proofs"]),
+    bucket_id: z.enum(["owner-pages", "owner-qr", "topup-proofs", "owner-plan-proofs", "car-photos", "payment-proofs", "refund-proofs"]),
     name: z.string().min(1),
   })),
 }));

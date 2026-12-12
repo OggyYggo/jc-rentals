@@ -11,6 +11,9 @@ const entityLabels: Partial<Record<Entity, string>> = {
 };
 export const entityLabel = (entity: Entity) => entityLabels[entity] ?? humanize(entity);
 export function actionLabel(action: string) {
+  if (action === "owner_page_updated") return "Owner updated public page";
+  if (action === "admin_page_override") return "Public page access changed";
+  if (action === "admin_page_published") return "Public page visibility changed";
   if (action === "topup.gateway_paid") return "Online top-up paid";
   if (action === "message.admin_viewed") return "Admin viewed reported booking messages";
   const agentActions: Record<string,string> = {

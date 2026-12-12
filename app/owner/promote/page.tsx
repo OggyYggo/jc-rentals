@@ -1,3 +1,6 @@
+import { PageShare } from "@/components/page-share";
+import { qrDataUrl } from "@/lib/promo/qr";
+import { SITE_URL } from "@/lib/site-url";
 import Link from "next/link";
 import { RatingBadge } from "@/components/reviews/ReviewContent";
 import Image from "next/image";
@@ -10,6 +13,8 @@ export const instant = false;
 
 export default async function PromotePage() {
   const { supabase, owner } = await getOwnerContext();
+  const {data:page}=await supabase.rpc("owner_get_my_public_page");
+  const url=page?.entitled && page.is_published ? SITE_URL+"/o/"+page.slug : null;
   const { data: cars, error } = await supabase
     .from("cars")
      .select("id,brand,model,year,is_active,short_code,rating_avg,rating_count,car_photos(path,thumb_path,sort_order),car_rates(mode,daily_rate)")
@@ -27,6 +32,7 @@ export default async function PromotePage() {
 
   return <>
     <PageHeading eyebrow="Share your listings" title="Promote your rentals" description="Download a ready-made social post with a scannable QR code, or share your booking link directly."/>
+    {url && <section className="mb-5 flex flex-wrap items-center gap-5 rounded-2xl bg-white p-5"><Image unoptimized src={await qrDataUrl(url)} alt="Public page QR code" width={140} height={140}/><div className="min-w-0 flex-1"><h2 className="mb-3 font-semibold">Your public page</h2><PageShare url={url}/></div></section>}
     {!process.env.NEXT_PUBLIC_SITE_URL && <div className="mb-5 rounded-lg border border-[#f0dfb9] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#8a6524]">Your public site URL is detected from the current request. Set NEXT_PUBLIC_SITE_URL to your final domain before sharing links or printing promo materials.</div>}
     {!process.env.SUPABASE_SECRET_KEY && <div className="mb-5 rounded-lg border border-[#f0dfb9] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#8a6524]">Promo click tracking is off until the server-only SUPABASE_SECRET_KEY is configured.</div>}
     {(clickResult.error || bookingResult.error) && <div className="mb-5 rounded-lg border border-[#f0dfb9] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#8a6524]">Apply the promo kit database migration to start recording clicks and attributed bookings.</div>}

@@ -18,6 +18,7 @@ const groups = [
     { href: "/owner/reviews", label: "Reviews", icon: Star },
     { href: "/owner/agents", label: "Agents", icon: UsersRound },
     { href: "/owner/staff", label: "Handover staff", icon: UsersRound },
+    { href: "/owner/public-page", label: "My public page", icon: Megaphone },
     { href: "/owner/promote", label: "Promote", icon: Megaphone },
   ] },
   { label: "Money", links: [
@@ -65,7 +66,7 @@ function TabLink({ href, label, icon: Icon, active, count, badgeLabel }: {
   </Link>;
 }
 
-export function OwnerMobileNavigation({ pathname, businessName, email, bookingRequests, pendingBookings, unansweredReviews, unreadMessages }: {
+export function OwnerMobileNavigation({ pageEntry, pageNew, pathname, businessName, email, bookingRequests, pendingBookings, unansweredReviews, unreadMessages }: { pageEntry:boolean; pageNew:boolean;
   pathname: string; businessName: string; email: string; bookingRequests: number; pendingBookings: number; unansweredReviews: number; unreadMessages: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -106,10 +107,10 @@ export function OwnerMobileNavigation({ pathname, businessName, email, bookingRe
         <nav aria-label="More owner tools" className="space-y-3">
           {groups.map(group => <section key={group.label}>
             <h2 className="px-3 text-[13px] font-semibold text-[#5B6F89]">{group.label}</h2>
-            {group.links.map(({ href, label, icon: Icon }) => {
+            {group.links.filter(item=>pageEntry || item.href!=="/owner/public-page").map(({ href, label, icon: Icon }) => {
               const active = matchesPath(pathname, href);
               return <Link key={href} href={href} aria-current={active ? "page" : undefined} onNavigate={() => setOpen(false)}
-                className={`${menuItem} ${active ? activeStyle : ""}`}><Icon size={18} aria-hidden="true" />{label}
+                className={`${menuItem} ${active ? activeStyle : ""}`}><Icon size={18} aria-hidden="true" />{label}{pageNew && href==="/owner/public-page" && <span className="rounded-full bg-blue-100 px-2 text-[13px] text-blue-900">New</span>}
                 {href === "/owner/reviews" && <CountBadge count={unansweredReviews} label={unansweredReviews === 1 ? "review to reply to" : "reviews to reply to"} className="ml-auto" />}
                 {href === "/owner/messages" && <CountBadge count={unreadMessages} label={unreadMessages === 1 ? "unread message" : "unread messages"} className="ml-auto" />}
               </Link>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanPageFeature } from "@/components/plan-page-feature";
 import { useRef } from "react";
 import { ShieldCheck } from "lucide-react";
 import { useApplyPlan } from "@/components/apply/ApplyPlanContext";
@@ -32,7 +33,7 @@ export function PlanPicker() {
             <span className="flex items-center gap-3"><span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${selected ? "border-[#0B63CE]" : "border-[#B7CDE6]"}`}>{selected && <span className="h-1.5 w-1.5 rounded-full bg-[#0B63CE]"/>}</span><span className="font-heading text-lg font-bold text-[#0F2342]">{plan.name}</span></span>
             <span className="mt-4 flex items-baseline gap-1"><span className="font-heading text-[30px] font-extrabold leading-none text-[#0A3D91]">{Number(plan.price_php) === 0 ? "Free" : peso(Number(plan.price_php))}</span>{Number(plan.price_php) !== 0 && <span className="text-sm text-[#51657F]">/ month</span>}</span>
             <span className="mt-4 flex flex-wrap gap-2"><span className="whitespace-nowrap rounded-full bg-[#EAF4FF] px-3 py-1.5 text-[13px] font-semibold text-[#0A3D91]">Up to {plan.max_active_vehicles} vehicles</span><span className="whitespace-nowrap rounded-full bg-[#EAF4FF] px-3 py-1.5 text-[13px] font-semibold text-[#0A3D91]">{Number(plan.commission_rate * 100)}% commission</span></span>
-            <span className="mt-4 text-sm leading-5 text-[#51657F]">{plan.tagline}</span>
+            <span className="mt-4 text-sm leading-5 text-[#51657F]">{plan.tagline}</span><PlanPageFeature included={plan.has_public_page}/>
           </button>;
         })}
         {unavailable && <button type="button" role="radio" aria-checked="true" aria-label="Starter plan. Plan details unavailable." className="flex min-h-[210px] flex-col rounded-[18px] border-2 border-[#0B63CE] bg-[#F3F9FF] p-5 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#2E9BF0]"><span className="font-heading text-lg font-bold text-[#0F2342]">Starter</span><span className="mt-4 text-sm text-[#51657F]">Plan options are temporarily unavailable. You can still submit your application on Starter.</span></button>}
