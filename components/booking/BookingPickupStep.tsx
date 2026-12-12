@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileBookingButton, MobileNumberNotice } from "@/components/customer/mobile-number";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -45,6 +46,7 @@ export function BookingPickupStep({ action, from, to, back, pickup, withDriver, 
       </Link>
       <h1 className="mt-2 font-heading text-[28px] font-bold tracking-tight">Where do we meet?</h1>
       <p className="mt-1 text-sm text-[#5B6F89]">The owner will confirm the exact spot.</p>
+      <MobileNumberNotice booking/>
       <BookingRequestForm action={action} amount={total} className="mt-5 space-y-4">
         <input type="hidden" name="start_date" value={from}/>
         <input type="hidden" name="end_date" value={to}/>
@@ -80,9 +82,9 @@ export function BookingPickupStep({ action, from, to, back, pickup, withDriver, 
         </>}
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-t border-[#E3EEF9] bg-white px-5 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:rounded-xl md:border md:p-4">
           <p className="min-w-0 font-heading font-bold">{paymentPeso(total)} <span className="font-body text-[13px] font-medium text-[#5B6F89]">total</span></p>
-          <BookingPolicyDialog label="Continue" disabled={Boolean(missing)}
+          <MobileBookingButton className="w-full"><BookingPolicyDialog label="Continue" disabled={Boolean(missing)}
             className={`h-12 w-full rounded-full bg-[#0A47B1] text-sm font-semibold text-white disabled:opacity-50 ${dateFocus}`}
-            summary={cancellationRule(policy.hours, policy.percent)} hours={policy.hours} policyText={policy.policyText}/>
+            summary={cancellationRule(policy.hours, policy.percent)} hours={policy.hours} policyText={policy.policyText}/></MobileBookingButton>
         </div>
       </BookingRequestForm>
     </div>

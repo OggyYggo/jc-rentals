@@ -1,3 +1,5 @@
+import { MobileBookingButton, MobileNumberNotice, MobileNumberProvider } from "@/components/customer/mobile-number";
+import { phonePromptUser } from "@/lib/customer-phone";
 import { PageAvatar } from "@/components/page-profile";
 import { type PaymentProvider } from "@/lib/payments/providers";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -144,14 +146,16 @@ async function CarDetailContent({ params, searchParams }: Props) {
   const modeUnavailable = mode !== requestedMode;
 
   const policy = await readCancellationSettings(car.owner_id);
+  let promptUser: string | null = null;
   let signedIn = false;
   let accountRole: string | undefined;
   try {
     const { data: { user } } = await db.auth.getUser();
     if (user) {
       signedIn = true;
-      const { data: profile } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      const { data: profile } = await db.from("profiles").select("role,phone").eq("id", user.id).maybeSingle();
       accountRole = profile?.role;
+      if ((start && end) || bookingError === "contact") promptUser = await phonePromptUser(db,user.id,profile);
     }
   } catch {
     // Booking requirements are rechecked by the server action and database RPC.
@@ -284,13 +288,13 @@ async function CarDetailContent({ params, searchParams }: Props) {
   </div> : null;
   function reserveButton(className: string) {
     return disabled ? <button type="button" disabled className={`${reserveClass} ${className}`}>{reserveLabel}</button>
-      : <Link href={pickupHref} prefetch={false} className={`${reserveClass} ${className}`}>{reserveLabel}</Link>;
+      : <MobileBookingButton className={className}><Link href={pickupHref} prefetch={false} className={`${reserveClass} ${className}`}>{reserveLabel}</Link></MobileBookingButton>;
   }
-  if (query.step === "pickup" && !disabled && start && end) return <BookingPickupStep
+  if (query.step === "pickup" && !disabled && start && end) return <MobileNumberProvider userId={promptUser}><BookingPickupStep
     key={bookingHref} action={book} from={start} to={end} back={`${bookingHref}#booking-summary`} pickup={pickup}
-    withDriver={withDriver} total={total} reservation={reservation} policy={policy}/>;
+    withDriver={withDriver} total={total} reservation={reservation} policy={policy}/></MobileNumberProvider>;
 
-  return <><JsonLd data={{
+  return <MobileNumberProvider userId={promptUser}><JsonLd data={{
     "@context": "https://schema.org",
     "@type": "Product",
     name: vehicleName,
@@ -381,12 +385,13 @@ async function CarDetailContent({ params, searchParams }: Props) {
         {bookingAccessUnknown && <p role="status" className="mt-4 rounded-xl bg-[#fffaf0] p-3 text-sm text-[#76551b]">We couldn’t check your booking access. Refresh and try again.</p>}
         {car.vehicle_type === "motorcycle" && <div role="status" className="mt-5 rounded-xl bg-[#EAF4FF] p-4 text-[13px] leading-5 text-[#51657F]"><p className="font-semibold text-[#0F2342]">At pickup</p><p className="mt-1">Bring your original driver license and one valid ID. The owner checks them in person.</p></div>}
         {(bookingsPaused || bookingUnavailable || bookingError === "paused") && <p role="status" className="mt-4 rounded-xl bg-[#fffaf0] p-3 text-sm text-[#76551b]">{bookingsPaused || bookingError === "paused" ? "Bookings are temporarily paused" : "Booking requests are temporarily unavailable. Try again shortly."}</p>}
-        {bookingError && !(businessAccount && ["customer_account", "documents", "verification", "license_class"].includes(bookingError)) && !["paused", "availability", "unavailable"].includes(bookingError) && !(bookingError === "taken" && dateConflict) && <div role="alert" className="mt-3 rounded-xl bg-[#fff5f3] p-3 text-[13px] leading-5 text-[#9a3c30]">{bookingError === "agent_quote" ? "The price changed. Review the updated total before booking." : bookingError === "agent_self" ? "You can’t book through your own agent link. Open the listing directly to book at the owner’s rate." : bookingError === "customer_archived" ? "Your account cannot make new bookings right now. Contact us for help." : bookingError === "policy" ? "Please accept the cancellation policy to continue." : bookingError === "details" ? "Add a pickup location, pickup time, and itinerary notes to continue." : bookingError === "dates" ? "Choose valid rental dates starting today or later." : bookingError === "contact" ? <>Add a mobile number in <Link href="/account/profile?section=details" className="font-semibold underline">your profile</Link> before requesting a booking.</> : bookingError === "customer_account" ? "Bookings are available through customer accounts." : bookingError === "taken" ? "Someone just booked these dates. Please choose other dates." : bookingError === "listing" ? "This listing isn’t accepting bookings right now. Please choose another car or contact the owner." : "We couldn’t verify availability right now. Please try again."}</div>}
+        <MobileNumberNotice booking fallback={bookingError === "contact"}/>
+        {bookingError && bookingError !== "contact" && !(businessAccount && ["customer_account", "documents", "verification", "license_class"].includes(bookingError)) && !["paused", "availability", "unavailable"].includes(bookingError) && !(bookingError === "taken" && dateConflict) && <div role="alert" className="mt-3 rounded-xl bg-[#fff5f3] p-3 text-[13px] leading-5 text-[#9a3c30]">{bookingError === "agent_quote" ? "The price changed. Review the updated total before booking." : bookingError === "agent_self" ? "You can’t book through your own agent link. Open the listing directly to book at the owner’s rate." : bookingError === "customer_archived" ? "Your account cannot make new bookings right now. Contact us for help." : bookingError === "policy" ? "Please accept the cancellation policy to continue." : bookingError === "details" ? "Add a pickup location, pickup time, and itinerary notes to continue." : bookingError === "dates" ? "Choose valid rental dates starting today or later." : bookingError === "customer_account" ? "Bookings are available through customer accounts." : bookingError === "taken" ? "Someone just booked these dates. Please choose other dates." : bookingError === "listing" ? "This listing isn’t accepting bookings right now. Please choose another car or contact the owner." : "We couldn’t verify availability right now. Please try again."}</div>}
         <div className="mt-4 hidden items-center gap-3 md:flex">{priceSummary}{reserveButton(priceSummary ? "ml-auto" : "w-full")}</div>
       </aside>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E3EEF9] bg-white pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-5">{priceSummary}{reserveButton(priceSummary ? "ml-auto min-w-32" : "w-full")}</div>
       </div>
     </div>
-  </div></main><div className="max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"><PublicFooter/></div></>;
+  </div></main><div className="max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"><PublicFooter/></div></MobileNumberProvider>;
 }

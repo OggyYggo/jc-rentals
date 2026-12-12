@@ -27,6 +27,7 @@ export function OwnerChecklist({ data, desktopOnly = false }: { data: NonNullabl
   const title = useId();
   const copy = onboardingCopy[language];
   const unobstructed = useUnobstructedPage();
+  const [readySeen, setReadySeen] = useState(data.listingReadySeen);
   const [hidden, setHidden] = useState(false);
   const [guideRead, setGuideRead] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -79,8 +80,13 @@ export function OwnerChecklist({ data, desktopOnly = false }: { data: NonNullabl
 
   return <>
     <span ref={dashboardFocus} tabIndex={-1} className="sr-only">{copy.title}</span>
+    {complete && data.activeVehicle && !issues.length && !data.listingReadySeen &&
+      <ReadyVisit seen={readySeen} onShown={() => {
+        setReadySeen(true);
+        void markOwnerOnboarding("listing_ready").catch(() => {});
+      }}/>}
     <div className={desktopOnly ? "hidden sm:contents" : "contents"}>
-    <ListingStatus issues={issues} />
+    {issues.length > 0 && <ListingStatus issues={issues} />}
     {data.showChecklist && !hidden && !sessionHidden && !dismissedHere && <section aria-labelledby={title} lang={language} className={`${surface} mb-4`}>
       {complete ? <div className="flex flex-wrap items-center gap-3">
         <CircleCheck size={36} className="shrink-0 text-[#12703A]" aria-hidden />
@@ -128,4 +134,11 @@ export function OwnerChecklist({ data, desktopOnly = false }: { data: NonNullabl
     </div>
     {tourOpen && <OwnerTour settings={data} onClose={closeTour} onFinish={finishTour} />}
   </>;
+}
+
+// Keep the current message visible after marking it. If issues return and clear,
+// a new visit to the ready state reads the updated flag.
+function ReadyVisit({ seen, onShown }: { seen: boolean; onShown: () => void }) {
+  const [seenAtStart] = useState(seen);
+  return <ListingStatus issues={[]} readyOnce={{ seen: seenAtStart, onShown }}/>;
 }

@@ -1,3 +1,4 @@
+import { MobileNumberNotice } from "./mobile-number";
 import Link from "next/link";
 import { CalendarDays, CarFront, CircleHelp, MapPin, MessageCircle, QrCode, Star } from "lucide-react";
 import { dashboardTrips } from "@/lib/customer-dashboard";
@@ -95,6 +96,7 @@ export async function DashboardHome() {
   return <div className="space-y-5 font-body text-[#0F2342]">
     <div><p className="text-sm text-[#5B6F89]">{new Intl.DateTimeFormat("en-PH", { dateStyle: "full", timeZone: "Asia/Manila" }).format(trips.now)}</p>
       <h1 className="break-words font-heading text-[30px] font-bold tracking-tight">{firstName ? `Hi, ${firstName}` : "Welcome"}</h1></div>
+    <MobileNumberNotice/>
     {trips.error ? <ErrorState variant="connection" message="Couldn't load your trips."/> : <Hero trip={hero} now={trips.now} pickup={pickup}/>}
     <nav aria-label="Quick actions" className="grid grid-cols-3 gap-2">
       {actions.map(({ href, label, Icon }) => <Link key={label} href={href} className={`${dashboardCard} ${dashboardFocus} flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[13px] font-semibold text-[#0A3D91]`}><Icon size={21} aria-hidden/>{label}</Link>)}

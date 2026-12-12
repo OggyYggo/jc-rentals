@@ -246,3 +246,32 @@ export function listingIssueCopy(issue: ListingIssue, language: Language) {
     case "unknown": return { text: ceb ? "Dili namo masusi ang listing karon." : "We couldn’t check your listing status.", href: "/owner/help", action: ceb ? "Pangayo og tabang" : "Get help" };
   }
 }
+
+export const mobileNumberCopy = {
+  en: {
+    heading: "Add your mobile number to book",
+    body: "Owners use it to reach you about pickup and changes. You can book a vehicle once it is added.",
+    pickup: "The owner needs a number to reach you about pickup.",
+    add: "Add mobile number", continue: "Add mobile number to continue",
+    contact: "Add a mobile number before requesting a booking.",
+    title: "Add your mobile number",
+    description: "We use it so the owner can reach you about your booking. We do not use it for ads.",
+    label: "Mobile number", hint: "Philippine mobile number, like 0917 123 4567.",
+    invalid: "Enter a valid mobile number, like 0917 123 4567.",
+    failed: "Couldn’t save your number. Check your connection and try again.",
+    save: "Save number", saving: "Saving…", later: "Not now", saved: "Mobile number saved",
+  },
+  ceb: {
+    heading: "Idugang ang imong numero sa cellphone aron maka-book",
+    body: "Gamiton kini sa tag-iya aron makontak ka bahin sa pagkuha ug mga kausaban. Maka-book ka human nimo kini idugang.",
+    pickup: "Kinahanglan sa tag-iya ang imong numero aron makontak ka bahin sa pagkuha sa sakyanan.",
+    add: "Idugang ang numero sa cellphone", continue: "Idugang ang numero sa cellphone aron makapadayon",
+    contact: "Idugang ang numero sa cellphone una mag-book.",
+    title: "Idugang ang imong numero sa cellphone",
+    description: "Gamiton kini aron makontak ka sa tag-iya bahin sa imong booking. Dili kini gamiton sa mga anunsiyo.",
+    label: "Numero sa cellphone", hint: "Numero sa cellphone sa Pilipinas, sama sa 0917 123 4567.",
+    invalid: "Pagsulod og balidong numero sa cellphone, sama sa 0917 123 4567.",
+    failed: "Wala ma-save ang numero. Susihon ang koneksyon ug sulayi pag-usab.",
+    save: "I-save ang numero", saving: "Gi-save…", later: "Unya na", saved: "Na-save ang numero sa cellphone",
+  },
+} as const;

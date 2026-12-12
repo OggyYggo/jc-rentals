@@ -2,12 +2,14 @@
 
 import { SignOutForm } from "@/components/notifications/sign-out-form";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { MobileNumberNotice } from "./mobile-number";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, CarFront, CircleUserRound, LogOut } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/bell";
 
 export function AccountShell({ children, email, userId, handoverStaff }: { children: React.ReactNode; email: string; userId: string; handoverStaff?: boolean }) {
   const pathname = usePathname();
+  const section = useSearchParams().get("section");
   const isProfile = pathname === "/account/profile" || pathname.startsWith("/account/profile/");
   const mobileHub = isProfile || pathname === "/account/welcome" || pathname === "/account" || pathname === "/account/bookings" || pathname.startsWith("/account/bookings/");
   return (
@@ -25,7 +27,9 @@ export function AccountShell({ children, email, userId, handoverStaff }: { child
             </nav>
             <SignOutForm className="mt-3 border-t border-[#edf0f4] pt-3"><button type="submit" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-[#758196] hover:bg-[#f6f8fb]"><LogOut size={15} /> Sign out</button></SignOutForm>
           </aside>
-          <section className="min-w-0">{children}</section>
+          <section className="min-w-0">
+            {(pathname === "/account/bookings" || (pathname === "/account/profile" && section !== "details")) && <MobileNumberNotice/>}
+            {children}</section>
         </div>
       </div>
     </main>

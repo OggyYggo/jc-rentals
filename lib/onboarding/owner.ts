@@ -13,6 +13,7 @@ type History = {
   payment_qr_verified: boolean;
   onboarding_dismissed_at: string | null;
   onboarding_tour_seen_at: string | null;
+  listing_ready_seen_at: string | null;
   guide_confirm_deposit_seen_at: string | null;
 };
 
@@ -31,7 +32,7 @@ export async function readReviewHours() {
 export async function readOwnerOnboarding(context: Context) {
   const { supabase, owner } = context;
   const { data: history, error } = await supabase.from("owners")
-    .select("archived_at,payment_qr_path,payment_qr_verified,onboarding_dismissed_at,onboarding_tour_seen_at,guide_confirm_deposit_seen_at")
+    .select("archived_at,payment_qr_path,payment_qr_verified,onboarding_dismissed_at,onboarding_tour_seen_at,guide_confirm_deposit_seen_at,listing_ready_seen_at")
     .eq("id", owner.id).maybeSingle<History>();
   if (error) console.warn("Could not read owner onboarding history.");
   const showChecklist = !history?.archived_at && !history?.onboarding_dismissed_at;
@@ -60,6 +61,8 @@ export async function readOwnerOnboarding(context: Context) {
     vehicle: cars.error ? null : Boolean(cars.data?.length),
     listingIssue,
     vehicleIssues,
+    activeVehicle: Boolean(cars.data?.some(car => car.is_active)),
+    listingReadySeen: Boolean(history?.listing_ready_seen_at),
     showChecklist,
     credits: hasStartingCredits(owner.fee_mode === "invoice", available, minimum),
     guide: history ? Boolean(history.guide_confirm_deposit_seen_at) : null,
